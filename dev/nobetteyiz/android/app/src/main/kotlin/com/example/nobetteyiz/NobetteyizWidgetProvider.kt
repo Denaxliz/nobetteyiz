@@ -24,6 +24,20 @@ class NobetteyizWidgetProvider : AppWidgetProvider() {
     companion object {
         private const val PREFS_NAME = "FlutterSharedPreferences"
 
+        private fun prefsIntGuvenli(
+            prefs: android.content.SharedPreferences,
+            key: String,
+            varsayilan: Int
+        ): Int {
+            val raw = prefs.all[key] ?: return varsayilan
+            return when (raw) {
+                is Int -> raw
+                is Long -> raw.toInt()
+                is Number -> raw.toInt()
+                else -> varsayilan
+            }
+        }
+
         fun tumWidgetlariGuncelle(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(
@@ -47,7 +61,7 @@ class NobetteyizWidgetProvider : AppWidgetProvider() {
             val bugunKod = prefs.getString("flutter.widget_bugun_kod", "NÖBET") ?: "NÖBET"
             val bugunTarih = prefs.getString("flutter.widget_bugun_tarih", "") ?: ""
             val bugunSaat = prefs.getString("flutter.widget_bugun_saat", "Uygulamayı açarak güncelle") ?: "Uygulamayı açarak güncelle"
-            val bugunRenk = prefs.getInt("flutter.widget_bugun_renk", Color.parseColor("#3B82F6"))
+            val bugunRenk = prefsIntGuvenli(prefs, "flutter.widget_bugun_renk", Color.parseColor("#3B82F6"))
 
             val yarinBaslik = prefs.getString("flutter.widget_yarin_baslik", "Planlanmadı") ?: "Planlanmadı"
             val yarinKod = prefs.getString("flutter.widget_yarin_kod", "") ?: ""

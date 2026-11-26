@@ -142,9 +142,12 @@ class WidgetServisi {
     await prefs.setString('widget_yarin_tarih', paket.yarinTarih);
     await prefs.setInt('widget_yarin_renk', paket.yarinRenkArgb);
     await prefs.setString('widget_not_ozeti', paket.notOzeti);
+    await prefs.reload();
 
     try {
-      await _kanal.invokeMethod('widgetGuncelle');
+      await _kanal.invokeMethod<bool>('widgetGuncelle');
+    } on PlatformException {
+      // Kanal hatası uygulamanın kayıt akışını kesmez
     } catch (_) {}
   }
 }
