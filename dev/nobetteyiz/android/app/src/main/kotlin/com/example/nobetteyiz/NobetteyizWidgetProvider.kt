@@ -48,7 +48,6 @@ class NobetteyizWidgetProvider : AppWidgetProvider() {
             }
             ACTION_GECE_YARISI_YENILE,
             Intent.ACTION_BOOT_COMPLETED,
-            Intent.ACTION_TIME_SET,
             Intent.ACTION_TIME_CHANGED,
             Intent.ACTION_TIMEZONE_CHANGED -> {
                 tumWidgetlariGuncelle(context)
