@@ -19,6 +19,9 @@ class BildirimServisi {
     required String tonKey,
     required List<String> ayIsimleri,
     required String Function(DateTime) yarinVardiyaAdiGetir,
+    String? Function(DateTime)? yarinNotuGetir,
+    String? Function(DateTime)? yarinTatilAdiGetir,
+    String? Function(DateTime)? yarinUyariGetir,
   }) async {
     if (kIsWeb) return;
 
@@ -44,6 +47,17 @@ class BildirimServisi {
         ? ayIsimleri[yarin.month - 1]
         : '${yarin.month}. Ay';
 
+    final tatilAdi = yarinTatilAdiGetir?.call(yarin)?.trim();
+    final notMetni = yarinNotuGetir?.call(yarin)?.trim();
+    final uyariMetni = yarinUyariGetir?.call(yarin)?.trim();
+
+    final satirlar = <String>[
+      '${yarin.day} $ayAdi ${yarin.year} için planın hazır.',
+      if (tatilAdi != null && tatilAdi.isNotEmpty) 'Resmi Tatil: $tatilAdi',
+      if (uyariMetni != null && uyariMetni.isNotEmpty) uyariMetni,
+      if (notMetni != null && notMetni.isNotEmpty) 'Not: $notMetni',
+    ];
+
     final kanalEk = _tonKanalEkleri[tonKey] ?? 'v1';
     final androidDetails = AndroidNotificationDetails(
       'nobetteyiz_gunluk_$kanalEk${sesliMi ? '_sesli' : '_sessiz'}',
@@ -52,11 +66,14 @@ class BildirimServisi {
       importance: Importance.high,
       priority: Priority.high,
       playSound: sesliMi,
+      styleInformation: satirlar.length > 1
+          ? BigTextStyleInformation(satirlar.join('\n'))
+          : null,
     );
 
     final details = NotificationDetails(android: androidDetails);
     final baslik = 'Yarınki Vardiya: $yarinVardiya';
-    final icerik = '${yarin.day} $ayAdi ${yarin.year} için planın hazır.';
+    final icerik = satirlar.join(' • ');
 
     try {
       await eklenti.zonedSchedule(

@@ -300,6 +300,14 @@ class _NobetteyizAppState extends State<NobetteyizApp>
         tonKey: _seciliBildirimMuzigi,
         ayIsimleri: _ayIsimleri,
         yarinVardiyaAdiGetir: (d) => VardiyaServisi.vardiyaAdi(_vardiyaHesapla(d)),
+        yarinNotuGetir: (d) => _gunKayitlari[_gunAnahtari(d)]?.not,
+        yarinTatilAdiGetir: (d) => VardiyaServisi.resmiTatilKontrol(d)?.ad,
+        yarinUyariGetir: (d) {
+          final geceSerisi = _ardisikGeceSayisi(d);
+          if (geceSerisi >= 3) return '$geceSerisi. art arda gece vardiyası';
+          if (_dinlenmeUyarisiVarMi(d)) return 'Gece -> Gündüz geçişi uyarısı';
+          return null;
+        },
       );
 
   String _gunAnahtari(DateTime t) =>
@@ -740,6 +748,37 @@ class _NobetteyizAppState extends State<NobetteyizApp>
                   _verileriKaydet();
                 },
               ),
+              onTopluVardiyaAta: (tarihler, vardiyaTipi) {
+                if (tarihler.isEmpty) return;
+                setState(() {
+                  for (final d in tarihler) {
+                    final key = _gunAnahtari(d);
+                    final mevcut = _gunKayitlari[key];
+                    final yeni = GunDetay(
+                      manuelVardiya: vardiyaTipi,
+                      fazlaMesaiSaat: mevcut?.fazlaMesaiSaat ?? 0,
+                      not: mevcut?.not ?? '',
+                      stickerId: mevcut?.stickerId,
+                      kritikDevir: mevcut?.kritikDevir ?? false,
+                      degisimKisiNotu: mevcut?.degisimKisiNotu,
+                      anaOncelik: mevcut?.anaOncelik ?? '',
+                    );
+                    if (yeni.bosMu) {
+                      _gunKayitlari.remove(key);
+                    } else {
+                      _gunKayitlari[key] = yeni;
+                    }
+                  }
+                });
+                _verileriKaydet();
+                if (_bildirimAktifMi) _bildirimSenkronla();
+                final etiket = vardiyaTipi != null
+                    ? VardiyaServisi.vardiyaAdi(vardiyaTipi)
+                    : 'Döngü Varsayılanı';
+                _mesajGoster(
+                  '${tarihler.length} gün için "$etiket" uygulandı.',
+                );
+              },
             );
           } else if (_seciliSekme == 1) {
             sayfa = OvertimeNotesScreen(
