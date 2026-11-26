@@ -271,6 +271,7 @@ class _NobetteyizAppState extends State<NobetteyizApp>
     if (!mounted) return;
     _paketUygula(paket);
     await _sonSaglamYedekBilgisiniYenile();
+    await _verileriKaydet();
   }
 
   Future<void> _verileriKaydet() => DepoServisi.verileriKaydet(_mevcutVeriPaketi());

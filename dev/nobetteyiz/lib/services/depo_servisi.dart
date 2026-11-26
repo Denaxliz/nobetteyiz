@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/budget_models.dart';
 import '../models/shift_models.dart';
 import 'kur_servisi.dart';
+import 'widget_servisi.dart';
 
 class UygulamaVeriPaketi {
   final String aktifTemaId;
@@ -435,6 +436,14 @@ class DepoServisi {
     await prefs.setString(
       'birikimVarlikKalemleri',
       jsonEncode(paket.birikimVarlikKalemleri.map((e) => e.toJson()).toList()),
+    );
+
+    await WidgetServisi.widgetVerileriniKaydet(
+      referansTarih: DateTime.now(),
+      aktifDongu: paket.aktifDongu,
+      donguBaslangicTarihi: paket.donguBaslangicTarihi,
+      gunlukVardiyaSaati: paket.gunlukVardiyaSaati,
+      gunKayitlari: paket.gunKayitlari,
     );
   }
 
