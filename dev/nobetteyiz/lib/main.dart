@@ -387,18 +387,18 @@ class _NobetteyizAppState extends State<NobetteyizApp>
     return age.clamp(15, 120);
   }
 
-  int get _toplamPrimGunu {
-    int gun = 0;
-    if (_iseGirisTarihi != null) {
-      final fark = DateTime.now().difference(_iseGirisTarihi!).inDays;
-      if (fark > 0) gun += fark;
-    }
-    return _mevcutPrimGunu + gun;
-  }
+  int get _toplamPrimGunu => _mevcutPrimGunu.clamp(0, 999999);
 
   int get _kalanEmeklilikGun {
     if (_hedefEmeklilikTarihi != null) {
-      final fark = _hedefEmeklilikTarihi!.difference(DateTime.now()).inDays;
+      final now = DateTime.now();
+      final bugun = DateTime(now.year, now.month, now.day);
+      final hedef = DateTime(
+        _hedefEmeklilikTarihi!.year,
+        _hedefEmeklilikTarihi!.month,
+        _hedefEmeklilikTarihi!.day,
+      );
+      final fark = hedef.difference(bugun).inDays;
       return fark > 0 ? fark : 0;
     }
     return (_hedefPrimGunu - _toplamPrimGunu).clamp(0, 999999);

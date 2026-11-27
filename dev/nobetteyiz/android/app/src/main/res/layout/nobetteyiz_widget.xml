@@ -27,22 +27,20 @@
             android:id="@+id/widget_bugun_tarih"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="10dp"
-            android:text="26 Kas"
+            android:layout_marginEnd="8dp"
+            android:text="27 Kas"
             android:textColor="#CBD5E1"
             android:textSize="12sp"
             android:textStyle="bold" />
 
-        <ImageButton
+        <ImageView
             android:id="@+id/widget_yenile_btn"
             android:layout_width="24dp"
             android:layout_height="24dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
             android:contentDescription="Widget'ı yenile"
             android:padding="2dp"
             android:scaleType="centerInside"
-            android:src="@android:drawable/ic_popup_sync"
-            android:tint="#94A3B8" />
+            android:src="@android:drawable/ic_popup_sync" />
     </LinearLayout>
 
     <LinearLayout
@@ -57,9 +55,11 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@drawable/nobetteyiz_rozet_bg"
-            android:paddingHorizontal="10dp"
-            android:paddingVertical="4dp"
-            android:text="GECE"
+            android:paddingLeft="10dp"
+            android:paddingTop="4dp"
+            android:paddingRight="10dp"
+            android:paddingBottom="4dp"
+            android:text="İZİN"
             android:textColor="#FFFFFF"
             android:textSize="12sp"
             android:textStyle="bold" />
@@ -72,7 +72,7 @@
             android:layout_weight="1"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="Gece Vardiyası"
+            android:text="İzin / İstirahat"
             android:textColor="#F8FAFC"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -83,7 +83,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
-        android:text="12 Saatlik Nöbet"
+        android:text="İstirahat Günü"
         android:textColor="#94A3B8"
         android:textSize="12sp" />
 
@@ -111,7 +111,7 @@
         android:layout_marginTop="8dp"
         android:ellipsize="end"
         android:maxLines="1"
-        android:text="Yarın (27 Kas): Gece Vardiyası [GECE]"
+        android:text="Yarın (28 Kas): Gündüz Vardiyası [GÜN]"
         android:textColor="#93C5FD"
         android:textSize="12sp"
         android:textStyle="bold" />

@@ -390,6 +390,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final primStr = widget.toplamPrimGunu > 0
         ? ' • Prim: ${widget.toplamPrimGunu}/${widget.hedefPrimGunu}'
         : '';
+    final resimGecerli = widget.profilResmiYolu != null &&
+        widget.profilResmiYolu!.isNotEmpty &&
+        File(widget.profilResmiYolu!).existsSync();
+
     return InkWell(
       onTap: widget.onProfilAc,
       borderRadius: BorderRadius.circular(14),
@@ -407,11 +411,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
             CircleAvatar(
               radius: 20,
               backgroundColor: widget.tema.anaVurgu.withAlpha(45),
-              backgroundImage: widget.profilResmiYolu != null &&
-                      File(widget.profilResmiYolu!).existsSync()
-                  ? FileImage(File(widget.profilResmiYolu!))
-                  : null,
-              child: widget.profilResmiYolu == null
+              backgroundImage:
+                  resimGecerli ? FileImage(File(widget.profilResmiYolu!)) : null,
+              child: !resimGecerli
                   ? Icon(
                       Icons.shield_rounded,
                       color: widget.tema.anaVurgu,

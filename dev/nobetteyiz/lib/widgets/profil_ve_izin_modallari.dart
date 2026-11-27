@@ -70,173 +70,202 @@ class ProfilVeIzinModallari {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) => StatefulBuilder(
-        builder: (sheetCtx, setModalState) => Padding(
-          padding: EdgeInsets.only(
-            left: 16,
-            right: 16,
-            top: 16,
-            bottom: MediaQuery.of(sheetCtx).viewInsets.bottom + 16,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Nöbetçi Profili & Emeklilik Planı',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 28,
-                      backgroundColor: tema.anaVurgu.withAlpha(45),
-                      backgroundImage: !kIsWeb &&
-                              resimYolu != null &&
-                              File(resimYolu!).existsSync()
-                          ? FileImage(File(resimYolu!))
-                          : null,
-                      child: resimYolu == null
-                          ? Icon(Icons.person, color: tema.anaVurgu, size: 28)
-                          : null,
-                    ),
-                    const SizedBox(width: 12),
-                    TextButton.icon(
-                      onPressed: () async {
-                        final picked = await resimSecici.pickImage(
-                            source: ImageSource.gallery);
-                        if (picked != null) {
-                          setModalState(() => resimYolu = picked.path);
-                        }
-                      },
-                      icon: const Icon(Icons.photo_library),
-                      label: const Text('Fotoğraf Seç'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: adCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Görünen Ad / Unvan',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: primCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Mevcut Prim Günü',
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TextField(
-                        controller: hedefPrimCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Hedef Prim Günü',
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  tileColor: Colors.transparent,
-                  title: const Text('Doğum Tarihi'),
-                  subtitle: Text(seciliDogum == null
-                      ? 'Seçilmedi'
-                      : '${seciliDogum!.day}.${seciliDogum!.month}.${seciliDogum!.year}'),
-                  trailing: const Icon(Icons.calendar_today, size: 18),
-                  onTap: () async {
-                    final d = await showDatePicker(
-                      context: sheetCtx,
-                      initialDate: seciliDogum ?? DateTime(1990, 1, 1),
-                      firstDate: DateTime(1950),
-                      lastDate: DateTime.now(),
-                    );
-                    if (d != null) setModalState(() => seciliDogum = d);
-                  },
-                ),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  tileColor: Colors.transparent,
-                  title: const Text('İşe Giriş Tarihi'),
-                  subtitle: Text(seciliGiris == null
-                      ? 'Seçilmedi'
-                      : '${seciliGiris!.day}.${seciliGiris!.month}.${seciliGiris!.year}'),
-                  trailing: const Icon(Icons.calendar_today, size: 18),
-                  onTap: () async {
-                    final d = await showDatePicker(
-                      context: sheetCtx,
-                      initialDate: seciliGiris ?? DateTime(2016, 1, 1),
-                      firstDate: DateTime(1970),
-                      lastDate: DateTime.now(),
-                    );
-                    if (d != null) setModalState(() => seciliGiris = d);
-                  },
-                ),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  tileColor: Colors.transparent,
-                  title: const Text('Hedef Emeklilik Tarihi'),
-                  subtitle: Text(seciliEmeklilik == null
-                      ? 'Prim gününe göre hesaplanır'
-                      : '${seciliEmeklilik!.day}.${seciliEmeklilik!.month}.${seciliEmeklilik!.year}'),
-                  trailing: const Icon(Icons.event, size: 18),
-                  onTap: () async {
-                    final d = await showDatePicker(
-                      context: sheetCtx,
-                      initialDate: seciliEmeklilik ??
-                          DateTime(DateTime.now().year + 10, 1, 1),
-                      firstDate: DateTime.now(),
-                      lastDate: DateTime(2075),
-                    );
-                    if (d != null) setModalState(() => seciliEmeklilik = d);
-                  },
-                ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: tema.anaVurgu,
-                      foregroundColor: Colors.black,
-                    ),
-                    onPressed: () {
-                      onKaydet(
-                        ProfilSonucu(
-                          oyuncuAdi: adCtrl.text.trim().isEmpty
-                              ? 'Nöbetçi'
-                              : adCtrl.text.trim(),
-                          profilResmiYolu: resimYolu,
-                          dogumTarihi: seciliDogum,
-                          iseGirisTarihi: seciliGiris,
-                          hedefEmeklilikTarihi: seciliEmeklilik,
-                          mevcutPrimGunu: int.tryParse(primCtrl.text) ?? 0,
-                          hedefPrimGunu:
-                              int.tryParse(hedefPrimCtrl.text) ?? 7200,
-                        ),
-                      );
-                      Navigator.pop(ctx);
-                    },
-                    child: const Text('Profili Kaydet'),
-                  ),
-                ),
-              ],
+        builder: (sheetCtx, setModalState) {
+          final girilenPrim = int.tryParse(primCtrl.text) ?? mevcutPrimGunu;
+          final girilenHedef = int.tryParse(hedefPrimCtrl.text) ?? hedefPrimGunu;
+          final kalanPrim = (girilenHedef - girilenPrim).clamp(0, 999999);
+
+          return Padding(
+            padding: EdgeInsets.only(
+              left: 16,
+              right: 16,
+              top: 16,
+              bottom: MediaQuery.of(sheetCtx).viewInsets.bottom + 16,
             ),
-          ),
-        ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Nöbetçi Profili & Emeklilik Planı',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 28,
+                        backgroundColor: tema.anaVurgu.withAlpha(45),
+                        backgroundImage: !kIsWeb &&
+                                resimYolu != null &&
+                                File(resimYolu!).existsSync()
+                            ? FileImage(File(resimYolu!))
+                            : null,
+                        child: resimYolu == null
+                            ? Icon(Icons.person, color: tema.anaVurgu, size: 28)
+                            : null,
+                      ),
+                      const SizedBox(width: 12),
+                      TextButton.icon(
+                        onPressed: () async {
+                          final picked = await resimSecici.pickImage(
+                              source: ImageSource.gallery);
+                          if (picked != null) {
+                            setModalState(() => resimYolu = picked.path);
+                          }
+                        },
+                        icon: const Icon(Icons.photo_library),
+                        label: const Text('Fotoğraf Seç'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: adCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Görünen Ad / Unvan',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: primCtrl,
+                          keyboardType: TextInputType.number,
+                          onChanged: (_) => setModalState(() {}),
+                          decoration: const InputDecoration(
+                            labelText: 'Toplam Prim (e-Devlet)',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextField(
+                          controller: hedefPrimCtrl,
+                          keyboardType: TextInputType.number,
+                          onChanged: (_) => setModalState(() {}),
+                          decoration: const InputDecoration(
+                            labelText: 'Hedef Prim Günü',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Kalan Prim: $kalanPrim Gün (Mevcut prim üzerine tekrar gün eklenmez)',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: tema.anaVurgu,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    tileColor: Colors.transparent,
+                    title: const Text('Doğum Tarihi'),
+                    subtitle: Text(seciliDogum == null
+                        ? 'Seçilmedi'
+                        : '${seciliDogum!.day}.${seciliDogum!.month}.${seciliDogum!.year}'),
+                    trailing: const Icon(Icons.calendar_today, size: 18),
+                    onTap: () async {
+                      final d = await showDatePicker(
+                        context: sheetCtx,
+                        initialDate: seciliDogum ?? DateTime(1990, 3, 10),
+                        firstDate: DateTime(1950),
+                        lastDate: DateTime.now(),
+                      );
+                      if (d != null) setModalState(() => seciliDogum = d);
+                    },
+                  ),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    tileColor: Colors.transparent,
+                    title: const Text('İlk SGK Tescil / İşe Giriş Tarihi'),
+                    subtitle: Text(seciliGiris == null
+                        ? 'Seçilmedi'
+                        : '${seciliGiris!.day}.${seciliGiris!.month}.${seciliGiris!.year}'),
+                    trailing: const Icon(Icons.calendar_today, size: 18),
+                    onTap: () async {
+                      final d = await showDatePicker(
+                        context: sheetCtx,
+                        initialDate: seciliGiris ?? DateTime(2007, 12, 19),
+                        firstDate: DateTime(1970),
+                        lastDate: DateTime.now(),
+                      );
+                      if (d != null) setModalState(() => seciliGiris = d);
+                    },
+                  ),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    tileColor: Colors.transparent,
+                    title: const Text('Hedef Emeklilik Tarihi'),
+                    subtitle: Text(seciliEmeklilik == null
+                        ? 'Kalan prim gününe göre hesaplanır'
+                        : '${seciliEmeklilik!.day}.${seciliEmeklilik!.month}.${seciliEmeklilik!.year}'),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (seciliEmeklilik != null)
+                          IconButton(
+                            tooltip: 'Tarihi Temizle',
+                            icon: const Icon(Icons.clear, size: 18),
+                            onPressed: () =>
+                                setModalState(() => seciliEmeklilik = null),
+                          ),
+                        const Icon(Icons.event, size: 18),
+                      ],
+                    ),
+                    onTap: () async {
+                      final d = await showDatePicker(
+                        context: sheetCtx,
+                        initialDate: seciliEmeklilik ??
+                            DateTime(DateTime.now().year + 5, 1, 1),
+                        firstDate: DateTime.now(),
+                        lastDate: DateTime(2075),
+                      );
+                      if (d != null) setModalState(() => seciliEmeklilik = d);
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: tema.anaVurgu,
+                        foregroundColor: Colors.black,
+                      ),
+                      onPressed: () {
+                        onKaydet(
+                          ProfilSonucu(
+                            oyuncuAdi: adCtrl.text.trim().isEmpty
+                                ? 'Nöbetçi'
+                                : adCtrl.text.trim(),
+                            profilResmiYolu: resimYolu,
+                            dogumTarihi: seciliDogum,
+                            iseGirisTarihi: seciliGiris,
+                            hedefEmeklilikTarihi: seciliEmeklilik,
+                            mevcutPrimGunu: int.tryParse(primCtrl.text) ?? 0,
+                            hedefPrimGunu:
+                                int.tryParse(hedefPrimCtrl.text) ?? 7200,
+                          ),
+                        );
+                        Navigator.pop(ctx);
+                      },
+                      child: const Text('Profili Kaydet'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }
