@@ -48,8 +48,10 @@
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="com.example.nobetteyiz.ACTION_WIDGET_REFRESH" />
                 <action android:name="com.example.nobetteyiz.action.GECE_YARISI_YENILE" />
             </intent-filter>
             <meta-data

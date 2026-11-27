@@ -13,6 +13,7 @@ class WidgetVeriPaketi {
   final String yarinKod;
   final String yarinTarih;
   final int yarinRenkArgb;
+  final String yarinSatiri;
   final String notOzeti;
 
   const WidgetVeriPaketi({
@@ -25,6 +26,7 @@ class WidgetVeriPaketi {
     required this.yarinKod,
     required this.yarinTarih,
     required this.yarinRenkArgb,
+    required this.yarinSatiri,
     required this.notOzeti,
   });
 
@@ -39,6 +41,7 @@ class WidgetVeriPaketi {
       'widget_yarin_kod': yarinKod,
       'widget_yarin_tarih': yarinTarih,
       'widget_yarin_renk': yarinRenkArgb,
+      'widget_yarin_satiri': yarinSatiri,
       'widget_not_ozeti': notOzeti,
     };
   }
@@ -49,8 +52,18 @@ class WidgetServisi {
       MethodChannel('com.example.nobetteyiz/widget');
 
   static const List<String> _kisaAylar = [
-    'Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz',
-    'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara',
+    'Oca',
+    'Şub',
+    'Mar',
+    'Nis',
+    'May',
+    'Haz',
+    'Tem',
+    'Ağu',
+    'Eyl',
+    'Eki',
+    'Kas',
+    'Ara',
   ];
 
   static String _tarihKisa(DateTime tarih) {
@@ -102,16 +115,21 @@ class WidgetServisi {
         ? notMetni
         : 'Nöbet detayı için dokun';
 
+    final yarinBaslik = VardiyaServisi.vardiyaAdi(yarinTip);
+    final yarinKod = VardiyaServisi.vardiyaKisaKod(yarinTip);
+    final yarinTarih = _tarihKisa(yarin);
+
     return WidgetVeriPaketi(
       bugunBaslik: VardiyaServisi.vardiyaAdi(bugunTip),
       bugunKod: VardiyaServisi.vardiyaKisaKod(bugunTip),
       bugunTarih: _tarihKisa(bugun),
       bugunSaatBilgisi: saatEtiketi,
       bugunRenkArgb: VardiyaServisi.vardiyaRengi(bugunTip).toARGB32(),
-      yarinBaslik: VardiyaServisi.vardiyaAdi(yarinTip),
-      yarinKod: VardiyaServisi.vardiyaKisaKod(yarinTip),
-      yarinTarih: _tarihKisa(yarin),
+      yarinBaslik: yarinBaslik,
+      yarinKod: yarinKod,
+      yarinTarih: yarinTarih,
       yarinRenkArgb: VardiyaServisi.vardiyaRengi(yarinTip).toARGB32(),
+      yarinSatiri: 'Yarın ($yarinTarih): $yarinBaslik [$yarinKod]',
       notOzeti: notOzeti,
     );
   }
@@ -141,13 +159,13 @@ class WidgetServisi {
     await prefs.setString('widget_yarin_kod', paket.yarinKod);
     await prefs.setString('widget_yarin_tarih', paket.yarinTarih);
     await prefs.setInt('widget_yarin_renk', paket.yarinRenkArgb);
+    await prefs.setString('widget_yarin_satiri', paket.yarinSatiri);
     await prefs.setString('widget_not_ozeti', paket.notOzeti);
-    await prefs.reload();
 
     try {
       await _kanal.invokeMethod<bool>('widgetGuncelle');
     } on PlatformException {
-      // Kanal hatası uygulamanın kayıt akışını kesmez
+      // Kanal hatasi uygulamanin kayit akisini kesmez
     } catch (_) {}
   }
 }
