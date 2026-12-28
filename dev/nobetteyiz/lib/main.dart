@@ -101,11 +101,14 @@ class _NobetteyizAppState extends State<NobetteyizApp>
 
   int _seciliSekme = 0;
   String _aktifTemaId = 'gece_vardiyasi';
+  int _manuelMesaiRenkArgb = varsayilanManuelMesaiRenkArgb;
   bool _proAktifMi = false;
   bool _uygulamaKilidiAktifMi = false;
   bool _biyometrikKilitAktifMi = true;
   String? _uygulamaPinKodu;
   bool _uygulamaKilitliMi = false;
+  DateTime? _arkaPlanZamani;
+  static const Duration _kilitBeklemeSuresi = Duration(seconds: 30);
   bool _tutarlarGizliMi = false;
   String? _sonSaglamYedekTarihi;
 
@@ -124,7 +127,7 @@ class _NobetteyizAppState extends State<NobetteyizApp>
   DateTime _gorunenAy = DateTime(2026, 11, 1);
   DateTime _seciliGun = DateTime(2026, 11, 25);
 
-  String _oyuncuAdi = 'Nöbetçi';
+  String _oyuncuAdi = 'Çalışan';
   String? _profilResmiYolu;
   DateTime? _dogumTarihi;
   DateTime? _iseGirisTarihi;
@@ -158,6 +161,7 @@ class _NobetteyizAppState extends State<NobetteyizApp>
 
   UygulamaVeriPaketi _mevcutVeriPaketi() => UygulamaVeriPaketi(
         aktifTemaId: _aktifTemaId,
+        manuelMesaiRenkArgb: _manuelMesaiRenkArgb,
         proAktifMi: _proAktifMi,
         uygulamaKilidiAktifMi: _uygulamaKilidiAktifMi,
         biyometrikKilitAktifMi: _biyometrikKilitAktifMi,
@@ -197,6 +201,7 @@ class _NobetteyizAppState extends State<NobetteyizApp>
   void _paketUygula(UygulamaVeriPaketi p) {
     setState(() {
       _aktifTemaId = p.aktifTemaId;
+      _manuelMesaiRenkArgb = p.manuelMesaiRenkArgb;
       _proAktifMi = p.proAktifMi;
       _uygulamaKilidiAktifMi = p.uygulamaKilidiAktifMi;
       _biyometrikKilitAktifMi = p.biyometrikKilitAktifMi;
@@ -272,6 +277,7 @@ class _NobetteyizAppState extends State<NobetteyizApp>
     _paketUygula(paket);
     await _sonSaglamYedekBilgisiniYenile();
     await _verileriKaydet();
+    await _bildirimSenkronla();
   }
 
   Future<void> _verileriKaydet() => DepoServisi.verileriKaydet(_mevcutVeriPaketi());
@@ -370,10 +376,10 @@ class _NobetteyizAppState extends State<NobetteyizApp>
       (1 + (_gunKayitlari.values.where((k) => !k.bosMu).length ~/ 5)).clamp(1, 99);
 
   String get _unvan {
-    if (_seviye >= 25) return 'Baş Nöbetçi';
+    if (_seviye >= 25) return 'Baş Vardiya Uzmanı';
     if (_seviye >= 15) return 'Kıdemli Vardiya Amiri';
-    if (_seviye >= 7) return 'Tecrübeli Nöbetçi';
-    return 'Nöbet Erkanı';
+    if (_seviye >= 7) return 'Tecrübeli Çalışan';
+    return 'Vardiya Çalışanı';
   }
 
   int? get _yas {
@@ -424,15 +430,25 @@ class _NobetteyizAppState extends State<NobetteyizApp>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.inactive) {
-      if (_uygulamaKilidiAktifMi &&
+    if (state == AppLifecycleState.paused) {
+      _arkaPlanZamani = DateTime.now();
+    } else if (state == AppLifecycleState.resumed) {
+      final simdi = DateTime.now();
+      final sureDolduMu = _arkaPlanZamani != null &&
+          simdi.difference(_arkaPlanZamani!) >= _kilitBeklemeSuresi;
+      _arkaPlanZamani = null;
+
+      if (sureDolduMu &&
+          _uygulamaKilidiAktifMi &&
           ((_uygulamaPinKodu != null && _uygulamaPinKodu!.isNotEmpty) ||
-              _biyometrikKilitAktifMi)) {
-        if (!_uygulamaKilitliMi && mounted) {
-          setState(() => _uygulamaKilitliMi = true);
-        }
+              _biyometrikKilitAktifMi) &&
+          !_uygulamaKilitliMi &&
+          mounted) {
+        setState(() => _uygulamaKilitliMi = true);
       }
+
+      _verileriKaydet();
+      _bildirimSenkronla();
     }
   }
 
@@ -645,6 +661,41 @@ class _NobetteyizAppState extends State<NobetteyizApp>
           secondary: tema.ikincilVurgu,
           surface: tema.kartRengi,
         ),
+        dividerTheme: DividerThemeData(
+          color: Colors.white.withValues(alpha: 0.10),
+          thickness: 0.8,
+        ),
+        cardTheme: CardThemeData(
+          color: tema.kartRengi,
+          elevation: 2,
+          shadowColor: Colors.black.withValues(alpha: 0.35),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(UygulamaTemasiYuzey.kartRadius),
+            side: BorderSide(
+              color: Colors.white.withValues(alpha: 0.10),
+              width: 0.8,
+            ),
+          ),
+        ),
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: Colors.white.withValues(alpha: 0.04),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(UygulamaTemasiYuzey.inputRadius),
+            borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.10)),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(UygulamaTemasiYuzey.inputRadius),
+            borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.10)),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(UygulamaTemasiYuzey.inputRadius),
+            borderSide: BorderSide(
+              color: tema.anaVurgu.withValues(alpha: 0.85),
+              width: 1.3,
+            ),
+          ),
+        ),
       ),
       home: Builder(
         builder: (ctx) {
@@ -652,6 +703,7 @@ class _NobetteyizAppState extends State<NobetteyizApp>
           if (_seciliSekme == 0) {
             sayfa = CalendarScreen(
               tema: tema,
+              manuelMesaiRengi: Color(_manuelMesaiRenkArgb),
               takvimPaylasimKey: _takvimPaylasimKey,
               oyuncuAdi: _oyuncuAdi,
               profilResmiYolu: _profilResmiYolu,
@@ -1225,6 +1277,11 @@ class _NobetteyizAppState extends State<NobetteyizApp>
             sayfa = SettingsScreen(
               tema: tema,
               aktifTemaId: _aktifTemaId,
+              manuelMesaiRenkArgb: _manuelMesaiRenkArgb,
+              onManuelMesaiRengiSec: (argb) {
+                setState(() => _manuelMesaiRenkArgb = argb);
+                _verileriKaydet();
+              },
               proAktifMi: _proAktifMi,
               uygulamaKilidiAktifMi: _uygulamaKilidiAktifMi,
               biyometrikKilitAktifMi: _biyometrikKilitAktifMi,
@@ -1541,31 +1598,40 @@ class _NobetteyizAppState extends State<NobetteyizApp>
                     child: const Icon(Icons.add),
                   )
                 : null,
-            bottomNavigationBar: BottomNavigationBar(
-              currentIndex: _seciliSekme,
-              selectedItemColor: tema.anaVurgu,
-              unselectedItemColor: Colors.white54,
-              backgroundColor: tema.kartRengi,
-              type: BottomNavigationBarType.fixed,
-              onTap: (idx) => setState(() => _seciliSekme = idx),
-              items: const [
-                BottomNavigationBarItem(
-                  icon: Icon(Icons.calendar_month),
-                  label: 'Takvim',
+            bottomNavigationBar: Container(
+              decoration: tema.altNavDekorasyonu(),
+              child: BottomNavigationBar(
+                currentIndex: _seciliSekme,
+                elevation: 0,
+                selectedItemColor: tema.anaVurgu,
+                unselectedItemColor: Colors.white54,
+                backgroundColor: Colors.transparent,
+                selectedLabelStyle: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
                 ),
-                BottomNavigationBarItem(
-                  icon: Icon(Icons.work_history),
-                  label: 'Mesai & Not',
-                ),
-                BottomNavigationBarItem(
-                  icon: Icon(Icons.account_balance_wallet),
-                  label: 'Bütçe',
-                ),
-                BottomNavigationBarItem(
-                  icon: Icon(Icons.settings),
-                  label: 'Ayarlar',
-                ),
-              ],
+                unselectedLabelStyle: const TextStyle(fontSize: 11),
+                type: BottomNavigationBarType.fixed,
+                onTap: (idx) => setState(() => _seciliSekme = idx),
+                items: const [
+                  BottomNavigationBarItem(
+                    icon: Icon(Icons.calendar_month),
+                    label: 'Takvim',
+                  ),
+                  BottomNavigationBarItem(
+                    icon: Icon(Icons.work_history),
+                    label: 'Mesai & Not',
+                  ),
+                  BottomNavigationBarItem(
+                    icon: Icon(Icons.account_balance_wallet),
+                    label: 'Bütçe',
+                  ),
+                  BottomNavigationBarItem(
+                    icon: Icon(Icons.settings),
+                    label: 'Ayarlar',
+                  ),
+                ],
+              ),
             ),
           );
 

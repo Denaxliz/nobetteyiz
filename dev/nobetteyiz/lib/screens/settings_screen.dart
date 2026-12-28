@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import '../theme/app_themes.dart';
 
-class SettingsScreen extends StatelessWidget {
+class SettingsScreen extends StatefulWidget {
   final UygulamaTemasi tema;
   final String aktifTemaId;
+  final int manuelMesaiRenkArgb;
+  final ValueChanged<int>? onManuelMesaiRengiSec;
   final bool proAktifMi;
   final bool uygulamaKilidiAktifMi;
   final bool biyometrikKilitAktifMi;
@@ -41,6 +43,8 @@ class SettingsScreen extends StatelessWidget {
     super.key,
     required this.tema,
     required this.aktifTemaId,
+    this.manuelMesaiRenkArgb = varsayilanManuelMesaiRenkArgb,
+    this.onManuelMesaiRengiSec,
     required this.proAktifMi,
     this.uygulamaKilidiAktifMi = false,
     this.biyometrikKilitAktifMi = true,
@@ -75,26 +79,50 @@ class SettingsScreen extends StatelessWidget {
     required this.onYedeklemePenceresiAc,
   });
 
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabController;
+  late final PageController _pageController;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 4, vsync: this);
+    _pageController = PageController();
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    _pageController.dispose();
+    super.dispose();
+  }
+
   String _saatStr(double saat) {
     return saat.truncateToDouble() == saat
         ? saat.toStringAsFixed(0)
         : saat.toStringAsFixed(1);
   }
 
-  String _ayAdiGuvenli(int ay) {
-    if (ayIsimleri.isEmpty) return '$ay. Ay';
-    final idx = (ay - 1).clamp(0, ayIsimleri.length - 1);
-    return ayIsimleri[idx];
+  String _ayAdiKisa(int ay) {
+    if (widget.ayIsimleri.isEmpty) return '$ay';
+    final idx = (ay - 1).clamp(0, widget.ayIsimleri.length - 1);
+    final ad = widget.ayIsimleri[idx];
+    return ad.length > 3 ? ad.substring(0, 3) : ad;
   }
 
   Future<void> _pinAyarPenceresiAc(BuildContext context) async {
-    if (onUygulamaPinKaydet == null) return;
-    final pinCtrl = TextEditingController(text: uygulamaPinKodu ?? '');
+    if (widget.onUygulamaPinKaydet == null) return;
+    final pinCtrl = TextEditingController(text: widget.uygulamaPinKodu ?? '');
     String? hata;
 
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: tema.kartRengi,
+      backgroundColor: widget.tema.kartRengi,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
@@ -117,7 +145,7 @@ class SettingsScreen extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               const Text(
-                'Biyometrik doğrulama yanında veya yedek olarak kullanılacak 4–8 haneli sayısal parola gir.',
+                'Biyometrik doğrulama yanında veya yedek olarak 4–8 haneli sayısal parola gir.',
                 style: TextStyle(fontSize: 12, color: Colors.white60),
               ),
               const SizedBox(height: 12),
@@ -135,22 +163,24 @@ class SettingsScreen extends StatelessWidget {
               const SizedBox(height: 10),
               Row(
                 children: [
-                  if (uygulamaPinKodu != null && uygulamaPinKodu!.isNotEmpty)
+                  if (widget.uygulamaPinKodu != null &&
+                      widget.uygulamaPinKodu!.isNotEmpty)
                     Expanded(
                       child: OutlinedButton(
                         onPressed: () {
-                          onUygulamaPinKaydet!(null);
+                          widget.onUygulamaPinKaydet!(null);
                           Navigator.pop(ctx);
                         },
                         child: const Text('PIN Kaldır'),
                       ),
                     ),
-                  if (uygulamaPinKodu != null && uygulamaPinKodu!.isNotEmpty)
+                  if (widget.uygulamaPinKodu != null &&
+                      widget.uygulamaPinKodu!.isNotEmpty)
                     const SizedBox(width: 8),
                   Expanded(
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: tema.anaVurgu,
+                        backgroundColor: widget.tema.anaVurgu,
                         foregroundColor: Colors.black,
                       ),
                       onPressed: () {
@@ -161,7 +191,7 @@ class SettingsScreen extends StatelessWidget {
                           );
                           return;
                         }
-                        onUygulamaPinKaydet!(temiz);
+                        widget.onUygulamaPinKaydet!(temiz);
                         Navigator.pop(ctx);
                       },
                       child: const Text('Kaydet'),
@@ -178,399 +208,607 @@ class SettingsScreen extends StatelessWidget {
     pinCtrl.dispose();
   }
 
-  Widget _temaBolumBasligi(String baslik, String altBilgi) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 6, bottom: 8),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
+  void _bildirimTonuSeciciAc(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: widget.tema.kartRengi,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(14),
+              child: Text(
+                'Bildirim Tonu Seç',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+              ),
+            ),
+            const Divider(height: 1, color: Colors.white12),
+            ...widget.bildirimMuzikleri.entries.map(
+              (e) => ListTile(
+                dense: true,
+                title: Text(e.value, style: const TextStyle(fontSize: 13.5)),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.play_arrow_rounded, size: 20),
+                      tooltip: 'Önizle',
+                      onPressed: () => widget.onBildirimMuzigiOnizle(e.key),
+                    ),
+                    if (e.key == widget.seciliBildirimMuzigi)
+                      Icon(Icons.check_rounded,
+                          size: 18, color: widget.tema.anaVurgu),
+                  ],
+                ),
+                onTap: () {
+                  widget.onBildirimMuzigiDegistir(e.key);
+                  Navigator.pop(ctx);
+                },
+              ),
+            ),
+            const SizedBox(height: 6),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _temaKisaChip(UygulamaTemasi t) {
+    final seciliMi = t.id == widget.aktifTemaId;
+    final kilitliMi = !t.ucretsizMi && !widget.proAktifMi;
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: () => widget.onTemaSec(t),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        decoration: widget.tema.kartDekorasyonu(
+          radius: UygulamaTemasiYuzey.chipRadius,
+          secili: seciliMi,
+          parlama: seciliMi,
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 14,
+              height: 14,
+              decoration: BoxDecoration(
+                color: t.anaVurgu,
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 4),
+            Container(
+              width: 14,
+              height: 14,
+              decoration: BoxDecoration(
+                color: t.ikincilVurgu,
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                t.ad,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+            const SizedBox(width: 4),
+            if (seciliMi)
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: widget.tema.anaVurgu,
+                  shape: BoxShape.circle,
+                ),
+              )
+            else if (kilitliMi)
+              const Icon(Icons.lock_outline, size: 13, color: Colors.white38),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _temaGrup(String baslik, List<UygulamaTemasi> temalar) {
+    if (temalar.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 12, bottom: 6, left: 2),
+          child: Text(
             baslik,
             style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.bold,
-              color: tema.anaVurgu,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: widget.tema.anaVurgu.withValues(alpha: 0.9),
+              letterSpacing: 0.2,
             ),
           ),
+        ),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: temalar.length,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            crossAxisSpacing: 8,
+            mainAxisSpacing: 8,
+            mainAxisExtent: 44,
+          ),
+          itemBuilder: (_, idx) => _temaKisaChip(temalar[idx]),
+        ),
+      ],
+    );
+  }
+
+  Widget _manuelMesaiRenkSecici() {
+    return Container(
+      margin: const EdgeInsets.only(top: 16),
+      padding: const EdgeInsets.all(12),
+      decoration: widget.tema.kartDekorasyonu(
+        radius: UygulamaTemasiYuzey.inputRadius,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
           Text(
-            altBilgi,
-            style: const TextStyle(fontSize: 11, color: Colors.white54),
+            'Manuel Mesai Rengi',
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: widget.tema.anaVurgu,
+            ),
+          ),
+          const SizedBox(height: 3),
+          const Text(
+            'Fazla mesai veya not eklenen günlerin takvim zemini',
+            style: TextStyle(fontSize: 11, color: Colors.white60),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            children: manuelMesaiRenkSecenekleri.map((renk) {
+              final argb = renk.toARGB32();
+              final secili = argb == widget.manuelMesaiRenkArgb;
+              return GestureDetector(
+                onTap: () => widget.onManuelMesaiRengiSec?.call(argb),
+                child: Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: renk.withValues(alpha: 0.85),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: secili ? Colors.white : Colors.white24,
+                      width: secili ? 2 : 1,
+                    ),
+                    boxShadow: secili
+                        ? [
+                            BoxShadow(
+                              color: renk.withValues(alpha: 0.45),
+                              blurRadius: 10,
+                            ),
+                          ]
+                        : null,
+                  ),
+                  child: secili
+                      ? const Icon(Icons.check_rounded,
+                          size: 16, color: Colors.white)
+                      : null,
+                ),
+              );
+            }).toList(),
           ),
         ],
       ),
     );
   }
+  Widget _temaSekmesi() {
+    final klasik =
+        tumTemalar.where((t) => t.kategori == TemaKategorisi.klasik).toList();
+    final taraftar =
+        tumTemalar.where((t) => t.kategori == TemaKategorisi.taraftar).toList();
+    final erkek =
+        tumTemalar.where((t) => t.kategori == TemaKategorisi.erkek).toList();
+    final kadin =
+        tumTemalar.where((t) => t.kategori == TemaKategorisi.kadin).toList();
 
-  Widget _temaKartiOlustur(UygulamaTemasi t) {
-    final seciliMi = t.id == aktifTemaId;
-    final kilitliMi = !t.ucretsizMi && !proAktifMi;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(14, 4, 14, 24),
+      children: [
+        _temaGrup('Klasik', klasik),
+        _temaGrup('Taraftar', taraftar),
+        _temaGrup('Erkek', erkek),
+        _temaGrup('Kadın', kadin),
+        _manuelMesaiRenkSecici(),
+      ],
+    );
+  }
 
-    return Card(
-      color: tema.kartRengi,
-      margin: const EdgeInsets.only(bottom: 10),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(
-          color: seciliMi ? t.anaVurgu : Colors.white12,
-          width: seciliMi ? 2 : 1,
+  Widget _kompaktAyarKarti({
+    required IconData icon,
+    required String baslik,
+    required String altSatir,
+    VoidCallback? onTap,
+    Widget? sagEk,
+    bool vurguAktif = false,
+  }) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(11),
+        decoration: widget.tema.kartDekorasyonu(
+          radius: UygulamaTemasiYuzey.inputRadius,
+          secili: vurguAktif,
         ),
-      ),
-      child: ListTile(
-        onTap: () => onTemaSec(t),
-        leading: Row(
-          mainAxisSize: MainAxisSize.min,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            CircleAvatar(radius: 11, backgroundColor: t.anaVurgu),
-            const SizedBox(width: 4),
-            CircleAvatar(radius: 11, backgroundColor: t.ikincilVurgu),
-          ],
-        ),
-        title: Row(
-          children: [
-            Expanded(
-              child: Text(
-                t.ad,
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
+            Row(
+              children: [
+                Icon(icon, size: 18, color: widget.tema.anaVurgu),
+                const Spacer(),
+                ?sagEk,
+              ],
             ),
-            if (kilitliMi)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Colors.amber.withAlpha(35),
-                  borderRadius: BorderRadius.circular(6),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  baslik,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.lock, size: 11, color: Colors.amberAccent),
-                    SizedBox(width: 3),
-                    Text(
-                      'PRO',
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: Colors.amberAccent,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
+                const SizedBox(height: 2),
+                Text(
+                  altSatir,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: Colors.white60,
+                  ),
                 ),
-              ),
+              ],
+            ),
           ],
         ),
-        subtitle: Text(
-          t.altBaslik,
-          style: const TextStyle(fontSize: 11.5, color: Colors.white60),
-        ),
-        trailing: seciliMi
-            ? Icon(Icons.check_circle, color: t.anaVurgu)
-            : const Icon(Icons.chevron_right, color: Colors.white38),
       ),
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final klasikTemalar = tumTemalar
-        .where((t) => t.kategori == TemaKategorisi.klasik)
-        .toList();
-    final taraftarTemalari = tumTemalar
-        .where((t) => t.kategori == TemaKategorisi.taraftar)
-        .toList();
-    final erkekTemalari = tumTemalar
-        .where((t) => t.kategori == TemaKategorisi.erkek)
-        .toList();
-    final kadinTemalari = tumTemalar
-        .where((t) => t.kategori == TemaKategorisi.kadin)
-        .toList();
+  Widget _vardiyaSekmesi() {
+    final t = widget.donguBaslangicTarihi;
+    final basStr = '${t.day} ${_ayAdiKisa(t.month)} ${t.year}';
+
+    final kartlar = <Widget>[
+      _kompaktAyarKarti(
+        icon: Icons.repeat_rounded,
+        baslik: 'Vardiya Sistemi',
+        altSatir: widget.seciliSistemAdi,
+        onTap: widget.onSistemSecAc,
+      ),
+      _kompaktAyarKarti(
+        icon: Icons.event_available_rounded,
+        baslik: 'Döngü Başlangıcı',
+        altSatir: basStr,
+        onTap: widget.onDonguBaslangicSec,
+      ),
+      _kompaktAyarKarti(
+        icon: Icons.schedule_rounded,
+        baslik: 'Günlük Süre',
+        altSatir: '${_saatStr(widget.gunlukVardiyaSaati)} saat / nöbet',
+        onTap: widget.onVardiyaSaatAyarAc,
+      ),
+      _kompaktAyarKarti(
+        icon: Icons.track_changes_rounded,
+        baslik: 'Aylık Hedef',
+        altSatir: '${_saatStr(widget.aylikHedefSaat)} saat',
+        onTap: widget.onAylikHedefSaatAyarAc,
+      ),
+      _kompaktAyarKarti(
+        icon: Icons.currency_exchange_rounded,
+        baslik: 'Para Birimi',
+        altSatir: widget.paraBirimi,
+        onTap: widget.onParaBirimiDegistir,
+      ),
+    ];
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
       children: [
-        const Text(
-          'Tema Mağazası & Görünüm',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        GridView.count(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          crossAxisCount: 2,
+          crossAxisSpacing: 10,
+          mainAxisSpacing: 10,
+          childAspectRatio: 1.55,
+          children: kartlar,
         ),
-        const SizedBox(height: 4),
-        _temaBolumBasligi('Klasik', 'Ücretsiz'),
-        ...klasikTemalar.map(_temaKartiOlustur),
-        _temaBolumBasligi('Taraftar Koleksiyonu', 'PRO'),
-        ...taraftarTemalari.map(_temaKartiOlustur),
-        _temaBolumBasligi('Erkek Koleksiyonu', 'PRO'),
-        ...erkekTemalari.map(_temaKartiOlustur),
-        _temaBolumBasligi('Kadın Koleksiyonu', 'PRO'),
-        ...kadinTemalari.map(_temaKartiOlustur),
-        const SizedBox(height: 16),
-        const Text(
-          'Vardiya ve Çalışma Düzeni',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          '$seciliSistemAdi • ${_saatStr(gunlukVardiyaSaati)}s/nöbet • Hedef: ${_saatStr(aylikHedefSaat)}s/ay',
-          style: const TextStyle(fontSize: 11.5, color: Colors.white60),
-        ),
-        const SizedBox(height: 8),
-        Card(
-          color: tema.kartRengi,
-          child: ListTile(
-            leading: Icon(Icons.sync, color: tema.anaVurgu),
-            title: const Text('Vardiya Döngüsü'),
-            subtitle: Text(seciliSistemAdi),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: onSistemSecAc,
+      ],
+    );
+  }
+
+  Widget _tekSatirKutu({
+    required IconData icon,
+    required String baslik,
+    String? deger,
+    Widget? trailing,
+    VoidCallback? onTap,
+  }) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: widget.tema.kartDekorasyonu(
+        radius: UygulamaTemasiYuzey.inputRadius,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: ListTile(
+          dense: true,
+          minLeadingWidth: 24,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(UygulamaTemasiYuzey.inputRadius),
           ),
-        ),
-        const SizedBox(height: 8),
-        Card(
-          color: tema.kartRengi,
-          child: ListTile(
-            leading: Icon(Icons.calendar_today, color: tema.anaVurgu),
-            title: const Text('Döngü Başlangıç Tarihi'),
-            subtitle: Text(
-              '${donguBaslangicTarihi.day} ${_ayAdiGuvenli(donguBaslangicTarihi.month)} ${donguBaslangicTarihi.year}',
-            ),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: onDonguBaslangicSec,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+          leading: Icon(icon, size: 19, color: widget.tema.anaVurgu),
+          title: Text(
+            baslik,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
           ),
-        ),
-        const SizedBox(height: 8),
-        Card(
-          color: tema.kartRengi,
-          child: ListTile(
-            leading: Icon(Icons.schedule, color: tema.anaVurgu),
-            title: const Text('Günlük Vardiya Süresi'),
-            subtitle: Text('${_saatStr(gunlukVardiyaSaati)} Saat / Nöbet'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: onVardiyaSaatAyarAc,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Card(
-          color: tema.kartRengi,
-          child: ListTile(
-            leading: Icon(Icons.track_changes, color: tema.anaVurgu),
-            title: const Text('Aylık Hedef Çalışma Saati'),
-            subtitle: Text('${_saatStr(aylikHedefSaat)} Saat / Ay'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: onAylikHedefSaatAyarAc,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Card(
-          color: tema.kartRengi,
-          child: ListTile(
-            leading: Icon(Icons.attach_money, color: tema.anaVurgu),
-            title: const Text('Para Birimi'),
-            subtitle: Text(paraBirimi),
-            trailing: const Icon(Icons.swap_horiz),
-            onTap: onParaBirimiDegistir,
-          ),
-        ),
-        const SizedBox(height: 16),
-        const Text(
-          'Nöbet Hatırlatma & Bildirim',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 8),
-        Card(
-          color: tema.kartRengi,
-          child: SwitchListTile(
-            secondary: Icon(Icons.notifications_active, color: tema.anaVurgu),
-            title: const Text('Günlük Nöbet Hatırlatıcısı'),
-            subtitle: Text(
-              bildirimAktifMi
-                  ? 'Aktif • Her gün seçili saatte ertesi günün vardiyasını bildirir'
-                  : 'Kapalı • Etkinleştirmek için anahtarı aç',
-            ),
-            value: bildirimAktifMi,
-            onChanged: onBildirimAktifDegistir,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Card(
-          color: tema.kartRengi,
-          child: ListTile(
-            leading: Icon(Icons.alarm, color: tema.anaVurgu),
-            title: const Text('Hatırlatma Saati'),
-            subtitle: Text(
-              '${bildirimSaati.hour.toString().padLeft(2, '0')}:${bildirimSaati.minute.toString().padLeft(2, '0')}',
-            ),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: onBildirimSaatiSec,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Card(
-          color: tema.kartRengi,
-          child: SwitchListTile(
-            secondary: Icon(Icons.volume_up, color: tema.anaVurgu),
-            title: const Text('Bildirim Sesi'),
-            subtitle: const Text('Hatırlatma bildiriminde ses çalsın'),
-            value: bildirimSesliMi,
-            onChanged: onBildirimSesliDegistir,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Card(
-          color: tema.kartRengi,
-          child: ListTile(
-            leading: Icon(Icons.music_note, color: tema.anaVurgu),
-            title: const Text('Bildirim Müziği / Tonu'),
-            subtitle: Text(
-              bildirimMuzikleri[seciliBildirimMuzigi] ?? 'Varsayılan Ton',
-            ),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  tooltip: 'Tonu Önizle',
-                  icon: Icon(Icons.play_circle_fill, color: tema.anaVurgu),
-                  onPressed: () => onBildirimMuzigiOnizle(seciliBildirimMuzigi),
-                ),
-                const Icon(Icons.chevron_right),
-              ],
-            ),
-            onTap: () {
-              showModalBottomSheet(
-                context: context,
-                backgroundColor: tema.kartRengi,
-                shape: const RoundedRectangleBorder(
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-                ),
-                builder: (ctx) => SafeArea(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Padding(
-                        padding: EdgeInsets.all(14),
-                        child: Text(
-                          'Bildirim Müziği Seç',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                          ),
-                        ),
+          trailing: trailing ??
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (deger != null)
+                    Flexible(
+                      child: Text(
+                        deger,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style:
+                            const TextStyle(fontSize: 12, color: Colors.white60),
                       ),
-                      ...bildirimMuzikleri.entries.map(
-                        (e) => ListTile(
-                          title: Text(e.value),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                icon: const Icon(
-                                  Icons.play_arrow,
-                                  color: Colors.white70,
-                                ),
-                                onPressed: () => onBildirimMuzigiOnizle(e.key),
-                              ),
-                              if (e.key == seciliBildirimMuzigi)
-                                Icon(Icons.check, color: tema.anaVurgu),
-                            ],
-                          ),
-                          onTap: () {
-                            onBildirimMuzigiDegistir(e.key);
-                            Navigator.pop(ctx);
-                          },
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-        const SizedBox(height: 16),
-        const Text(
-          'Veri Yedekleme & Güvenlik',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-        ),
-        if (onUygulamaKilidiDegistir != null) ...[
-          const SizedBox(height: 8),
-          Card(
-            color: tema.kartRengi,
-            child: SwitchListTile(
-              secondary: Icon(Icons.lock_outline, color: tema.anaVurgu),
-              title: const Text('Uygulama Kilidi'),
-              subtitle: Text(
-                uygulamaKilidiAktifMi
-                    ? 'Aktif • Açılışta ve arka plandan dönüşte kilitlenir'
-                    : 'Kapalı • Parola veya biyometrik doğrulama ekle',
+                    ),
+                  const SizedBox(width: 4),
+                  const Icon(Icons.chevron_right_rounded,
+                      size: 18, color: Colors.white38),
+                ],
               ),
-              value: uygulamaKilidiAktifMi,
+          onTap: onTap,
+        ),
+      ),
+    );
+  }
+
+  Widget _bildirimVeYedekSekmesi() {
+    final saatStr =
+        '${widget.bildirimSaati.hour.toString().padLeft(2, '0')}:${widget.bildirimSaati.minute.toString().padLeft(2, '0')}';
+    final tonAdi =
+        widget.bildirimMuzikleri[widget.seciliBildirimMuzigi] ?? 'Varsayılan';
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
+      children: [
+        _tekSatirKutu(
+          icon: Icons.notifications_active_outlined,
+          baslik: 'Günlük Hatırlatıcı',
+          trailing: Switch(
+            value: widget.bildirimAktifMi,
+            onChanged: widget.onBildirimAktifDegistir,
+          ),
+          onTap: () => widget.onBildirimAktifDegistir(!widget.bildirimAktifMi),
+        ),
+        _tekSatirKutu(
+          icon: Icons.access_time_rounded,
+          baslik: 'Bildirim Saati',
+          deger: saatStr,
+          onTap: widget.onBildirimSaatiSec,
+        ),
+        _tekSatirKutu(
+          icon: Icons.volume_up_outlined,
+          baslik: 'Bildirim Sesi',
+          trailing: Switch(
+            value: widget.bildirimSesliMi,
+            onChanged: widget.onBildirimSesliDegistir,
+          ),
+          onTap: () => widget.onBildirimSesliDegistir(!widget.bildirimSesliMi),
+        ),
+        _tekSatirKutu(
+          icon: Icons.music_note_outlined,
+          baslik: 'Bildirim Tonu',
+          deger: tonAdi,
+          onTap: () => _bildirimTonuSeciciAc(context),
+        ),
+        const SizedBox(height: 8),
+        _tekSatirKutu(
+          icon: Icons.backup_outlined,
+          baslik: 'JSON Yedekle / Geri Yükle',
+          deger: 'Aktar',
+          onTap: widget.onYedeklemePenceresiAc,
+        ),
+      ],
+    );
+  }
+
+  Widget _guvenlikSekmesi() {
+    final pinVar =
+        widget.uygulamaPinKodu != null && widget.uygulamaPinKodu!.isNotEmpty;
+
+    final kartlar = <Widget>[
+      if (widget.onUygulamaKilidiDegistir != null)
+        _kompaktAyarKarti(
+          icon: Icons.lock_outline_rounded,
+          baslik: 'Uygulama Kilidi',
+          altSatir: widget.uygulamaKilidiAktifMi ? 'Aktif (30 sn)' : 'Kapalı',
+          vurguAktif: widget.uygulamaKilidiAktifMi,
+          sagEk: SizedBox(
+            height: 22,
+            child: Switch(
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              value: widget.uygulamaKilidiAktifMi,
               onChanged: (aktif) {
-                onUygulamaKilidiDegistir!(aktif);
+                widget.onUygulamaKilidiDegistir!(aktif);
                 if (aktif &&
-                    (uygulamaPinKodu == null || uygulamaPinKodu!.isEmpty) &&
-                    !biyometrikKilitAktifMi &&
-                    onUygulamaPinKaydet != null) {
+                    !pinVar &&
+                    !widget.biyometrikKilitAktifMi &&
+                    widget.onUygulamaPinKaydet != null) {
                   _pinAyarPenceresiAc(context);
                 }
               },
             ),
           ),
-        ],
-        if (onBiyometrikKilitDegistir != null) ...[
-          const SizedBox(height: 8),
-          Card(
-            color: tema.kartRengi,
-            child: SwitchListTile(
-              secondary: Icon(Icons.fingerprint, color: tema.anaVurgu),
-              title: const Text('Parmak İzi / Yüz Tanıma'),
-              subtitle: const Text(
-                'Destekleyen cihazlarda biyometrik doğrulama kullan',
-              ),
-              value: biyometrikKilitAktifMi,
-              onChanged: onBiyometrikKilitDegistir!,
+          onTap: () {
+            final yeni = !widget.uygulamaKilidiAktifMi;
+            widget.onUygulamaKilidiDegistir!(yeni);
+            if (yeni &&
+                !pinVar &&
+                !widget.biyometrikKilitAktifMi &&
+                widget.onUygulamaPinKaydet != null) {
+              _pinAyarPenceresiAc(context);
+            }
+          },
+        ),
+      if (widget.onBiyometrikKilitDegistir != null)
+        _kompaktAyarKarti(
+          icon: Icons.fingerprint_rounded,
+          baslik: 'Biyometrik',
+          altSatir: widget.biyometrikKilitAktifMi ? 'Aktif' : 'Kapalı',
+          vurguAktif: widget.biyometrikKilitAktifMi,
+          sagEk: SizedBox(
+            height: 22,
+            child: Switch(
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              value: widget.biyometrikKilitAktifMi,
+              onChanged: widget.onBiyometrikKilitDegistir!,
             ),
           ),
-        ],
-        if (onUygulamaPinKaydet != null) ...[
-          const SizedBox(height: 8),
-          Card(
-            color: tema.kartRengi,
-            child: ListTile(
-              leading: Icon(Icons.pin_outlined, color: tema.anaVurgu),
-              title: const Text('Uygulama Parolası / PIN'),
-              subtitle: Text(
-                (uygulamaPinKodu != null && uygulamaPinKodu!.isNotEmpty)
-                    ? 'Tanımlı (${uygulamaPinKodu!.length} haneli) • Değiştirmek için dokun'
-                    : 'Henüz belirlenmedi • Belirlemek için dokun',
-              ),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => _pinAyarPenceresiAc(context),
+          onTap: () =>
+              widget.onBiyometrikKilitDegistir!(!widget.biyometrikKilitAktifMi),
+        ),
+      if (widget.onUygulamaPinKaydet != null)
+        _kompaktAyarKarti(
+          icon: Icons.pin_outlined,
+          baslik: 'PIN / Parola',
+          altSatir: pinVar
+              ? '${widget.uygulamaPinKodu!.length} haneli tanımlı'
+              : 'Belirlenmedi',
+          vurguAktif: pinVar,
+          onTap: () => _pinAyarPenceresiAc(context),
+        ),
+      if (widget.onTutarGizliligiDegistir != null)
+        _kompaktAyarKarti(
+          icon: Icons.visibility_off_outlined,
+          baslik: 'Tutar Gizle',
+          altSatir: widget.tutarlarGizliMi ? 'Maskeli (••••)' : 'Görünür',
+          vurguAktif: widget.tutarlarGizliMi,
+          sagEk: SizedBox(
+            height: 22,
+            child: Switch(
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              value: widget.tutarlarGizliMi,
+              onChanged: widget.onTutarGizliligiDegistir!,
             ),
           ),
-        ],
-        if (onTutarGizliligiDegistir != null) ...[
-          const SizedBox(height: 8),
-          Card(
-            color: tema.kartRengi,
-            child: SwitchListTile(
-              secondary: Icon(Icons.visibility_off, color: tema.anaVurgu),
-              title: const Text('Bütçe & Birikim Tutarlarını Gizle'),
-              subtitle: const Text(
-                'Ortak alanlarda tutarları •••• olarak maskeler',
-              ),
-              value: tutarlarGizliMi,
-              onChanged: onTutarGizliligiDegistir!,
+          onTap: () => widget.onTutarGizliligiDegistir!(!widget.tutarlarGizliMi),
+        ),
+    ];
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
+      children: [
+        GridView.count(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          crossAxisCount: 2,
+          crossAxisSpacing: 10,
+          mainAxisSpacing: 10,
+          childAspectRatio: 1.55,
+          children: kartlar,
+        ),
+        const SizedBox(height: 12),
+        Text(
+          'Kısa arka plan geçişlerinde ve ekran görüntüsünde kilit hemen tetiklenmez (30 sn bekleme).',
+          style: const TextStyle(fontSize: 11.5, color: Colors.white54),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Container(
+          color: widget.tema.arkaPlan,
+          child: TabBar(
+            controller: _tabController,
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            dividerColor: Colors.white12,
+            indicatorColor: widget.tema.anaVurgu,
+            indicatorWeight: 2,
+            indicatorSize: TabBarIndicatorSize.label,
+            labelColor: widget.tema.anaVurgu,
+            unselectedLabelColor: Colors.white60,
+            labelStyle: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
             ),
+            unselectedLabelStyle: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w400,
+            ),
+            onTap: (index) {
+              _pageController.animateToPage(
+                index,
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOut,
+              );
+            },
+            tabs: const [
+              Tab(text: 'Tema'),
+              Tab(text: 'Vardiya'),
+              Tab(text: 'Bildirim & Yedek'),
+              Tab(text: 'Güvenlik'),
+            ],
           ),
-        ],
-        const SizedBox(height: 8),
-        Card(
-          color: tema.kartRengi,
-          child: ListTile(
-            leading: Icon(Icons.backup_rounded, color: tema.anaVurgu),
-            title: const Text('Yedekleme & Geri Yükleme'),
-            subtitle: const Text(
-              '.json dosyası paylaş/seç, son sağlam yedeğe dön veya metinle aktar',
-            ),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: onYedeklemePenceresiAc,
+        ),
+        Expanded(
+          child: PageView(
+            controller: _pageController,
+            onPageChanged: (index) {
+              if (_tabController.index != index) {
+                _tabController.animateTo(index);
+              }
+            },
+            children: [
+              _temaSekmesi(),
+              _vardiyaSekmesi(),
+              _bildirimVeYedekSekmesi(),
+              _guvenlikSekmesi(),
+            ],
           ),
         ),
       ],

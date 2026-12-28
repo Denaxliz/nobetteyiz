@@ -138,3 +138,86 @@ UygulamaTemasi temaBul(String? id) {
   }
   return tumTemalar.first;
 }
+
+extension UygulamaTemasiYuzey on UygulamaTemasi {
+  static const double kartRadius = 16;
+  static const double chipRadius = 12;
+  static const double inputRadius = 14;
+
+  Color get ustYuzey => Color.lerp(kartRengi, Colors.white, 0.045)!;
+  Color get altYuzey => Color.lerp(kartRengi, arkaPlan, 0.32)!;
+
+  BoxDecoration kartDekorasyonu({
+    double radius = kartRadius,
+    Color? vurguRenk,
+    bool secili = false,
+    bool parlama = false,
+    double kenarKalinlik = 0.9,
+  }) {
+    final kenar = secili
+        ? (vurguRenk ?? anaVurgu).withValues(alpha: 0.72)
+        : (vurguRenk != null
+            ? vurguRenk.withValues(alpha: 0.30)
+            : Colors.white.withValues(alpha: 0.10));
+
+    return BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [ustYuzey, altYuzey],
+      ),
+      borderRadius: BorderRadius.circular(radius),
+      border: Border.all(
+        color: kenar,
+        width: secili ? 1.25 : kenarKalinlik,
+      ),
+      boxShadow: [
+        BoxShadow(
+          color: Colors.black.withValues(alpha: 0.24),
+          blurRadius: secili ? 14 : 10,
+          offset: const Offset(0, 4),
+        ),
+        if (parlama)
+          BoxShadow(
+            color: (vurguRenk ?? anaVurgu).withValues(alpha: 0.18),
+            blurRadius: 12,
+            spreadRadius: 0.5,
+          ),
+      ],
+    );
+  }
+
+  BoxDecoration altNavDekorasyonu() {
+    return BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [ustYuzey, altYuzey],
+      ),
+      border: Border(
+        top: BorderSide(
+          color: Colors.white.withValues(alpha: 0.10),
+          width: 0.8,
+        ),
+      ),
+      boxShadow: [
+        BoxShadow(
+          color: Colors.black.withValues(alpha: 0.28),
+          blurRadius: 16,
+          offset: const Offset(0, -4),
+        ),
+      ],
+    );
+  }
+}
+
+const int varsayilanManuelMesaiRenkArgb = 0xFF8B5CF6;
+
+const List<Color> manuelMesaiRenkSecenekleri = [
+  Color(0xFF8B5CF6), // Yumuşak Mor
+  Color(0xFFD97706), // Kehribar
+  Color(0xFF0EA5E9), // Okyanus Mavisi
+  Color(0xFF14B8A6), // Turkuaz
+  Color(0xFFEC4899), // Gül Kurusu
+  Color(0xFF64748B), // Sakin Arduvaz
+];

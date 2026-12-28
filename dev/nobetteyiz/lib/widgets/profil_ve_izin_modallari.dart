@@ -41,6 +41,22 @@ class TopluIzinAraligi {
 }
 
 class ProfilVeIzinModallari {
+  static String _tarihKisaFormat(DateTime t) {
+    final g = t.day.toString().padLeft(2, '0');
+    final a = t.month.toString().padLeft(2, '0');
+    return '$g.$a.${t.year}';
+  }
+
+  static String _kalanYilAyMetni(int toplamGun) {
+    if (toplamGun <= 0) return 'Tamamlandı';
+    final yil = toplamGun ~/ 365;
+    final ay = (toplamGun % 365) ~/ 30;
+    if (yil > 0 && ay > 0) return '~$yil yıl $ay ay';
+    if (yil > 0) return '~$yil yıl';
+    if (ay > 0) return '~$ay ay';
+    return '$toplamGun gün';
+  }
+
   static void profilDuzenlePenceresi({
     required BuildContext context,
     required UygulamaTemasi tema,
@@ -54,222 +70,649 @@ class ProfilVeIzinModallari {
     required int hedefPrimGunu,
     required ValueChanged<ProfilSonucu> onKaydet,
   }) {
-    final adCtrl = TextEditingController(text: oyuncuAdi);
+    final varsayilanAd = oyuncuAdi.trim().isEmpty ? 'Çalışan' : oyuncuAdi;
+    final adCtrl = TextEditingController(text: varsayilanAd);
     final primCtrl = TextEditingController(text: '$mevcutPrimGunu');
     final hedefPrimCtrl = TextEditingController(text: '$hedefPrimGunu');
     DateTime? seciliDogum = dogumTarihi;
     DateTime? seciliGiris = iseGirisTarihi;
     DateTime? seciliEmeklilik = hedefEmeklilikTarihi;
     String? resimYolu = profilResmiYolu;
+    bool fiiliHizmetAktif = false;
 
-    showModalBottomSheet(
+    final ustYuzey = Color.lerp(tema.kartRengi, Colors.white, 0.05)!;
+    final altYuzey = Color.lerp(tema.kartRengi, tema.arkaPlan, 0.35)!;
+
+    InputDecoration yumusakInput(String etiket) {
+      return InputDecoration(
+        labelText: etiket,
+        isDense: true,
+        filled: true,
+        fillColor: Colors.white.withValues(alpha: 0.04),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Colors.white12),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.10)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(
+            color: tema.anaVurgu.withValues(alpha: 0.85),
+            width: 1.3,
+          ),
+        ),
+      );
+    }
+
+    showDialog<void>(
       context: context,
-      backgroundColor: tema.kartRengi,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+      barrierColor: Colors.black.withValues(alpha: 0.65),
       builder: (ctx) => StatefulBuilder(
-        builder: (sheetCtx, setModalState) {
-          final girilenPrim = int.tryParse(primCtrl.text) ?? mevcutPrimGunu;
-          final girilenHedef = int.tryParse(hedefPrimCtrl.text) ?? hedefPrimGunu;
+        builder: (dialogCtx, setModalState) {
+          final girilenPrim =
+              (int.tryParse(primCtrl.text.trim()) ?? mevcutPrimGunu)
+                  .clamp(0, 999999);
+          final girilenHedef =
+              (int.tryParse(hedefPrimCtrl.text.trim()) ?? hedefPrimGunu)
+                  .clamp(1, 999999);
           final kalanPrim = (girilenHedef - girilenPrim).clamp(0, 999999);
+          final ilerleme = (girilenPrim / girilenHedef).clamp(0.0, 1.0);
+          final yuzde = (ilerleme * 100).round();
 
-          return Padding(
-            padding: EdgeInsets.only(
-              left: 16,
-              right: 16,
-              top: 16,
-              bottom: MediaQuery.of(sheetCtx).viewInsets.bottom + 16,
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Nöbetçi Profili & Emeklilik Planı',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 28,
-                        backgroundColor: tema.anaVurgu.withAlpha(45),
-                        backgroundImage: !kIsWeb &&
-                                resimYolu != null &&
-                                File(resimYolu!).existsSync()
-                            ? FileImage(File(resimYolu!))
-                            : null,
-                        child: resimYolu == null
-                            ? Icon(Icons.person, color: tema.anaVurgu, size: 28)
-                            : null,
-                      ),
-                      const SizedBox(width: 12),
-                      TextButton.icon(
-                        onPressed: () async {
-                          final picked = await resimSecici.pickImage(
-                              source: ImageSource.gallery);
-                          if (picked != null) {
-                            setModalState(() => resimYolu = picked.path);
-                          }
-                        },
-                        icon: const Icon(Icons.photo_library),
-                        label: const Text('Fotoğraf Seç'),
-                      ),
+          final now = DateTime.now();
+          final bugun = DateTime(now.year, now.month, now.day);
+          int tahminiKalanGun;
+          if (seciliEmeklilik != null) {
+            final hedef = DateTime(
+              seciliEmeklilik!.year,
+              seciliEmeklilik!.month,
+              seciliEmeklilik!.day,
+            );
+            tahminiKalanGun = hedef.difference(bugun).inDays;
+          } else {
+            tahminiKalanGun = kalanPrim;
+          }
+          if (fiiliHizmetAktif && tahminiKalanGun > 0) {
+            // Yaklaşık yıpranma / fiili hizmet indirimi simülasyonu
+            tahminiKalanGun = (tahminiKalanGun * 365 / 425).round();
+          }
+          tahminiKalanGun = tahminiKalanGun.clamp(0, 999999);
+          final kalanOzet = _kalanYilAyMetni(tahminiKalanGun);
+
+          Widget tarihKarti({
+            required String etiket,
+            required DateTime? tarih,
+            required String bosMetin,
+            required VoidCallback onSec,
+            VoidCallback? onTemizle,
+          }) {
+            return InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: onSec,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Colors.white.withValues(alpha: 0.06),
+                      Colors.white.withValues(alpha: 0.025),
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: adCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Görünen Ad / Unvan',
-                      border: OutlineInputBorder(),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: tarih != null
+                        ? tema.anaVurgu.withValues(alpha: 0.48)
+                        : Colors.white.withValues(alpha: 0.10),
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.16),
+                      blurRadius: 8,
+                      offset: const Offset(0, 3),
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: primCtrl,
-                          keyboardType: TextInputType.number,
-                          onChanged: (_) => setModalState(() {}),
-                          decoration: const InputDecoration(
-                            labelText: 'Toplam Prim (e-Devlet)',
-                            border: OutlineInputBorder(),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: TextField(
-                          controller: hedefPrimCtrl,
-                          keyboardType: TextInputType.number,
-                          onChanged: (_) => setModalState(() {}),
-                          decoration: const InputDecoration(
-                            labelText: 'Hedef Prim Günü',
-                            border: OutlineInputBorder(),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Kalan Prim: $kalanPrim Gün (Mevcut prim üzerine tekrar gün eklenmez)',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: tema.anaVurgu,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    tileColor: Colors.transparent,
-                    title: const Text('Doğum Tarihi'),
-                    subtitle: Text(seciliDogum == null
-                        ? 'Seçilmedi'
-                        : '${seciliDogum!.day}.${seciliDogum!.month}.${seciliDogum!.year}'),
-                    trailing: const Icon(Icons.calendar_today, size: 18),
-                    onTap: () async {
-                      final d = await showDatePicker(
-                        context: sheetCtx,
-                        initialDate: seciliDogum ?? DateTime(1990, 3, 10),
-                        firstDate: DateTime(1950),
-                        lastDate: DateTime.now(),
-                      );
-                      if (d != null) setModalState(() => seciliDogum = d);
-                    },
-                  ),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    tileColor: Colors.transparent,
-                    title: const Text('İlk SGK Tescil / İşe Giriş Tarihi'),
-                    subtitle: Text(seciliGiris == null
-                        ? 'Seçilmedi'
-                        : '${seciliGiris!.day}.${seciliGiris!.month}.${seciliGiris!.year}'),
-                    trailing: const Icon(Icons.calendar_today, size: 18),
-                    onTap: () async {
-                      final d = await showDatePicker(
-                        context: sheetCtx,
-                        initialDate: seciliGiris ?? DateTime(2007, 12, 19),
-                        firstDate: DateTime(1970),
-                        lastDate: DateTime.now(),
-                      );
-                      if (d != null) setModalState(() => seciliGiris = d);
-                    },
-                  ),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    tileColor: Colors.transparent,
-                    title: const Text('Hedef Emeklilik Tarihi'),
-                    subtitle: Text(seciliEmeklilik == null
-                        ? 'Kalan prim gününe göre hesaplanır'
-                        : '${seciliEmeklilik!.day}.${seciliEmeklilik!.month}.${seciliEmeklilik!.year}'),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
                       children: [
-                        if (seciliEmeklilik != null)
-                          IconButton(
-                            tooltip: 'Tarihi Temizle',
-                            icon: const Icon(Icons.clear, size: 18),
-                            onPressed: () =>
-                                setModalState(() => seciliEmeklilik = null),
+                        Expanded(
+                          child: Text(
+                            etiket,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              color: Colors.white60,
+                            ),
                           ),
-                        const Icon(Icons.event, size: 18),
+                        ),
+                        if (onTemizle != null && tarih != null)
+                          GestureDetector(
+                            onTap: onTemizle,
+                            child: const Icon(
+                              Icons.close_rounded,
+                              size: 13,
+                              color: Colors.white54,
+                            ),
+                          )
+                        else
+                          const Icon(
+                            Icons.calendar_today_outlined,
+                            size: 12,
+                            color: Colors.white38,
+                          ),
                       ],
                     ),
-                    onTap: () async {
-                      final d = await showDatePicker(
-                        context: sheetCtx,
-                        initialDate: seciliEmeklilik ??
-                            DateTime(DateTime.now().year + 5, 1, 1),
-                        firstDate: DateTime.now(),
-                        lastDate: DateTime(2075),
-                      );
-                      if (d != null) setModalState(() => seciliEmeklilik = d);
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: tema.anaVurgu,
-                        foregroundColor: Colors.black,
+                    const SizedBox(height: 5),
+                    Text(
+                      tarih != null ? _tarihKisaFormat(tarih) : bosMetin,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: tarih != null ? Colors.white : Colors.white54,
                       ),
-                      onPressed: () {
-                        onKaydet(
-                          ProfilSonucu(
-                            oyuncuAdi: adCtrl.text.trim().isEmpty
-                                ? 'Nöbetçi'
-                                : adCtrl.text.trim(),
-                            profilResmiYolu: resimYolu,
-                            dogumTarihi: seciliDogum,
-                            iseGirisTarihi: seciliGiris,
-                            hedefEmeklilikTarihi: seciliEmeklilik,
-                            mevcutPrimGunu: int.tryParse(primCtrl.text) ?? 0,
-                            hedefPrimGunu:
-                                int.tryParse(hedefPrimCtrl.text) ?? 7200,
-                          ),
-                        );
-                        Navigator.pop(ctx);
-                      },
-                      child: const Text('Profili Kaydet'),
                     ),
+                  ],
+                ),
+              ),
+            );
+          }
+
+          return Dialog(
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            insetPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [ustYuzey, altYuzey],
                   ),
-                ],
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.14),
+                    width: 1,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.50),
+                      blurRadius: 28,
+                      spreadRadius: 2,
+                      offset: const Offset(0, 14),
+                    ),
+                    BoxShadow(
+                      color: tema.anaVurgu.withValues(alpha: 0.06),
+                      blurRadius: 18,
+                      offset: const Offset(0, -2),
+                    ),
+                  ],
+                ),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(22),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(7),
+                            decoration: BoxDecoration(
+                              color: tema.anaVurgu.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: tema.anaVurgu.withValues(alpha: 0.30),
+                              ),
+                            ),
+                            child: Icon(
+                              Icons.badge_outlined,
+                              size: 18,
+                              color: tema.anaVurgu,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          const Expanded(
+                            child: Text(
+                              'Vardiya Profili & Emeklilik Planı',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.1,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Kapat',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => Navigator.pop(ctx),
+                            icon: const Icon(Icons.close_rounded, size: 20),
+                          ),
+                        ],
+                      ),
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 14),
+                        child: Divider(height: 1, color: Colors.white12),
+                      ),
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(2.5),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: tema.anaVurgu.withValues(alpha: 0.55),
+                                width: 1.5,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.25),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
+                            ),
+                            child: CircleAvatar(
+                              radius: 27,
+                              backgroundColor: tema.anaVurgu.withAlpha(40),
+                              backgroundImage: !kIsWeb &&
+                                      resimYolu != null &&
+                                      File(resimYolu!).existsSync()
+                                  ? FileImage(File(resimYolu!))
+                                  : null,
+                              child: resimYolu == null
+                                  ? Icon(
+                                      Icons.person_rounded,
+                                      color: tema.anaVurgu,
+                                      size: 28,
+                                    )
+                                  : null,
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              children: [
+                                OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    side: BorderSide(
+                                      color:
+                                          Colors.white.withValues(alpha: 0.16),
+                                    ),
+                                  ),
+                                  onPressed: () async {
+                                    final picked = await resimSecici.pickImage(
+                                      source: ImageSource.gallery,
+                                    );
+                                    if (picked != null) {
+                                      setModalState(
+                                        () => resimYolu = picked.path,
+                                      );
+                                    }
+                                  },
+                                  icon:
+                                      const Icon(Icons.photo_library, size: 16),
+                                  label: const Text('Fotoğraf Seç'),
+                                ),
+                                if (resimYolu != null)
+                                  TextButton.icon(
+                                    style: TextButton.styleFrom(
+                                      foregroundColor: Colors.redAccent,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                    ),
+                                    onPressed: () =>
+                                        setModalState(() => resimYolu = null),
+                                    icon: const Icon(
+                                      Icons.delete_outline_rounded,
+                                      size: 16,
+                                    ),
+                                    label: const Text('Kaldır'),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      TextField(
+                        controller: adCtrl,
+                        decoration: yumusakInput('Görünen Ad / Unvan'),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: primCtrl,
+                              keyboardType: TextInputType.number,
+                              onChanged: (_) => setModalState(() {}),
+                              decoration: yumusakInput('Toplam Prim (e-Devlet)'),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: TextField(
+                              controller: hedefPrimCtrl,
+                              keyboardType: TextInputType.number,
+                              onChanged: (_) => setModalState(() {}),
+                              decoration: yumusakInput('Hedef Prim Günü'),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.04),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.10),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Text(
+                              'Kalan: $kalanPrim gün',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: tema.anaVurgu,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Container(
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.10),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: FractionallySizedBox(
+                                  alignment: Alignment.centerLeft,
+                                  widthFactor: ilerleme,
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(8),
+                                      gradient: LinearGradient(
+                                        colors: [
+                                          tema.anaVurgu
+                                              .withValues(alpha: 0.78),
+                                          tema.anaVurgu,
+                                        ],
+                                      ),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: tema.anaVurgu
+                                              .withValues(alpha: 0.35),
+                                          blurRadius: 6,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              '%$yuzde',
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            const Tooltip(
+                              message:
+                                  'Mevcut e-Devlet prim günü üzerine otomatik tekrar gün eklenmez.',
+                              child: Icon(
+                                Icons.info_outline_rounded,
+                                size: 15,
+                                color: Colors.white54,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final dogumKarti = tarihKarti(
+                            etiket: 'Doğum Tarihi',
+                            tarih: seciliDogum,
+                            bosMetin: 'Seçilmedi',
+                            onSec: () async {
+                              final d = await showDatePicker(
+                                context: dialogCtx,
+                                initialDate:
+                                    seciliDogum ?? DateTime(1990, 3, 10),
+                                firstDate: DateTime(1950),
+                                lastDate: DateTime.now(),
+                              );
+                              if (d != null) {
+                                setModalState(() => seciliDogum = d);
+                              }
+                            },
+                          );
+                          final girisKarti = tarihKarti(
+                            etiket: 'İlk SGK Tescil',
+                            tarih: seciliGiris,
+                            bosMetin: 'Seçilmedi',
+                            onSec: () async {
+                              final d = await showDatePicker(
+                                context: dialogCtx,
+                                initialDate:
+                                    seciliGiris ?? DateTime(2007, 12, 19),
+                                firstDate: DateTime(1970),
+                                lastDate: DateTime.now(),
+                              );
+                              if (d != null) {
+                                setModalState(() => seciliGiris = d);
+                              }
+                            },
+                          );
+                          final emeklilikKarti = tarihKarti(
+                            etiket: 'Hedef Emeklilik',
+                            tarih: seciliEmeklilik,
+                            bosMetin: 'Otomatik',
+                            onTemizle: () =>
+                                setModalState(() => seciliEmeklilik = null),
+                            onSec: () async {
+                              final d = await showDatePicker(
+                                context: dialogCtx,
+                                initialDate: seciliEmeklilik ??
+                                    DateTime(DateTime.now().year + 5, 1, 1),
+                                firstDate: DateTime.now(),
+                                lastDate: DateTime(2075),
+                              );
+                              if (d != null) {
+                                setModalState(() => seciliEmeklilik = d);
+                              }
+                            },
+                          );
+
+                          if (constraints.maxWidth >= 420) {
+                            return Row(
+                              children: [
+                                Expanded(child: dogumKarti),
+                                const SizedBox(width: 8),
+                                Expanded(child: girisKarti),
+                                const SizedBox(width: 8),
+                                Expanded(child: emeklilikKarti),
+                              ],
+                            );
+                          }
+                          return Column(
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(child: dogumKarti),
+                                  const SizedBox(width: 8),
+                                  Expanded(child: girisKarti),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              emeklilikKarti,
+                            ],
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.035),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: fiiliHizmetAktif
+                                ? tema.anaVurgu.withValues(alpha: 0.45)
+                                : Colors.white.withValues(alpha: 0.10),
+                          ),
+                        ),
+                        child: SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                          title: const Text(
+                            'Yıpranma / Fiili Hizmet Etkisi',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          subtitle: Text(
+                            'Tahmini kalan süre: $kalanOzet'
+                            '${fiiliHizmetAktif ? ' (yaklaşık yıpranma etkisi dahil)' : ''}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: tema.anaVurgu,
+                            ),
+                          ),
+                          value: fiiliHizmetAktif,
+                          onChanged: (v) =>
+                              setModalState(() => fiiliHizmetAktif = v),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Not: Fiili hizmet / yıpranma hesabı tüm vardiya çalışanları (güvenlik, sağlık, otel, sanayi vb.) için bilgi amaçlı tahmindir; kesin süre için SGK / e-Devlet kaydını esas alın.',
+                        style: TextStyle(fontSize: 10.5, color: Colors.white54),
+                      ),
+                      const SizedBox(height: 18),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              style: OutlinedButton.styleFrom(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 13),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                side: BorderSide(
+                                  color: Colors.white.withValues(alpha: 0.16),
+                                ),
+                              ),
+                              onPressed: () => Navigator.pop(ctx),
+                              child: const Text('İptal'),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            flex: 2,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(14),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color:
+                                        tema.anaVurgu.withValues(alpha: 0.28),
+                                    blurRadius: 12,
+                                    offset: const Offset(0, 5),
+                                  ),
+                                ],
+                              ),
+                              child: ElevatedButton(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: tema.anaVurgu,
+                                  foregroundColor: Colors.black,
+                                  elevation: 0,
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 13),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                ),
+                                onPressed: () {
+                                  onKaydet(
+                                    ProfilSonucu(
+                                      oyuncuAdi: adCtrl.text.trim().isEmpty
+                                          ? 'Çalışan'
+                                          : adCtrl.text.trim(),
+                                      profilResmiYolu: resimYolu,
+                                      dogumTarihi: seciliDogum,
+                                      iseGirisTarihi: seciliGiris,
+                                      hedefEmeklilikTarihi: seciliEmeklilik,
+                                      mevcutPrimGunu:
+                                          int.tryParse(primCtrl.text.trim()) ??
+                                              0,
+                                      hedefPrimGunu: int.tryParse(
+                                              hedefPrimCtrl.text.trim()) ??
+                                          7200,
+                                    ),
+                                  );
+                                  Navigator.pop(ctx);
+                                },
+                                child: const Text(
+                                  'Planı Kaydet',
+                                  style: TextStyle(fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      adCtrl.dispose();
+      primCtrl.dispose();
+      hedefPrimCtrl.dispose();
+    });
   }
-
   static void maasVeCarpanAyarPenceresi({
     required BuildContext context,
     required UygulamaTemasi tema,

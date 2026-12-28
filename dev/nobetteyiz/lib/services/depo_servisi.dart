@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/budget_models.dart';
 import '../models/shift_models.dart';
+import '../theme/app_themes.dart';
 import 'kur_servisi.dart';
 import 'widget_servisi.dart';
 
 class UygulamaVeriPaketi {
   final String aktifTemaId;
+  final int manuelMesaiRenkArgb;
   final bool proAktifMi;
   final bool uygulamaKilidiAktifMi;
   final bool biyometrikKilitAktifMi;
@@ -45,6 +47,7 @@ class UygulamaVeriPaketi {
 
   const UygulamaVeriPaketi({
     required this.aktifTemaId,
+    this.manuelMesaiRenkArgb = varsayilanManuelMesaiRenkArgb,
     required this.proAktifMi,
     this.uygulamaKilidiAktifMi = false,
     this.biyometrikKilitAktifMi = true,
@@ -132,6 +135,7 @@ class DepoServisi {
         await KurServisi.onbellektenYukle(mevcutKurDurumu);
 
     final aktifTemaId = prefs.getString('aktifTemaId') ?? 'gece_vardiyasi';
+    final manuelMesaiRenkArgb = prefs.getInt('manuelMesaiRenkArgb') ?? varsayilanManuelMesaiRenkArgb;
     final proAktifMi = prefs.getBool('proAktifMi') ?? false;
     final uygulamaKilidiAktifMi =
         prefs.getBool('uygulamaKilidiAktifMi') ?? false;
@@ -146,7 +150,7 @@ class DepoServisi {
     final bazUcret = prefs.getDouble('bazUcret') ?? 0;
     final yillikIzinHakki = prefs.getInt('yillikIzinHakki') ?? 14;
     final paraBirimi = prefs.getString('paraBirimi') ?? '₺';
-    final oyuncuAdi = prefs.getString('oyuncuAdi') ?? 'Nöbetçi';
+    final oyuncuAdi = prefs.getString('oyuncuAdi') ?? 'Çalışan';
     final profilResmiYolu = prefs.getString('profilResmiYolu');
     final mevcutPrimGunu = prefs.getInt('mevcutPrimGunu') ?? 0;
     final hedefPrimGunu = prefs.getInt('hedefPrimGunu') ?? 7200;
@@ -296,6 +300,7 @@ class DepoServisi {
 
     return UygulamaVeriPaketi(
       aktifTemaId: aktifTemaId,
+      manuelMesaiRenkArgb: manuelMesaiRenkArgb,
       proAktifMi: proAktifMi,
       uygulamaKilidiAktifMi: uygulamaKilidiAktifMi,
       biyometrikKilitAktifMi: biyometrikKilitAktifMi,
@@ -336,6 +341,7 @@ class DepoServisi {
   static Future<void> verileriKaydet(UygulamaVeriPaketi paket) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('aktifTemaId', paket.aktifTemaId);
+    await prefs.setInt('manuelMesaiRenkArgb', paket.manuelMesaiRenkArgb);
     await prefs.setBool('proAktifMi', paket.proAktifMi);
     await prefs.setBool('uygulamaKilidiAktifMi', paket.uygulamaKilidiAktifMi);
     await prefs.setBool('biyometrikKilitAktifMi', paket.biyometrikKilitAktifMi);
@@ -614,6 +620,7 @@ class DepoServisi {
 
     return UygulamaVeriPaketi(
       aktifTemaId: aktifTemaId,
+      manuelMesaiRenkArgb: mevcutPaket.manuelMesaiRenkArgb,
       proAktifMi: mevcutPaket.proAktifMi,
       uygulamaKilidiAktifMi: mevcutPaket.uygulamaKilidiAktifMi,
       biyometrikKilitAktifMi: mevcutPaket.biyometrikKilitAktifMi,

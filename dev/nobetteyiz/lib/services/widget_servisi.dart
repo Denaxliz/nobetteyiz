@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/shift_models.dart';
@@ -150,22 +151,23 @@ class WidgetServisi {
     );
 
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('widget_bugun_baslik', paket.bugunBaslik);
-    await prefs.setString('widget_bugun_kod', paket.bugunKod);
-    await prefs.setString('widget_bugun_tarih', paket.bugunTarih);
-    await prefs.setString('widget_bugun_saat', paket.bugunSaatBilgisi);
-    await prefs.setInt('widget_bugun_renk', paket.bugunRenkArgb);
-    await prefs.setString('widget_yarin_baslik', paket.yarinBaslik);
-    await prefs.setString('widget_yarin_kod', paket.yarinKod);
-    await prefs.setString('widget_yarin_tarih', paket.yarinTarih);
-    await prefs.setInt('widget_yarin_renk', paket.yarinRenkArgb);
-    await prefs.setString('widget_yarin_satiri', paket.yarinSatiri);
-    await prefs.setString('widget_not_ozeti', paket.notOzeti);
+    for (final entry in paket.toPrefsMap().entries) {
+      final value = entry.value;
+      if (value is String) {
+        await prefs.setString(entry.key, value);
+      } else if (value is int) {
+        await prefs.setInt(entry.key, value);
+      }
+    }
+
+    if (kIsWeb) return;
 
     try {
       await _kanal.invokeMethod<bool>('widgetGuncelle');
-    } on PlatformException {
-      // Kanal hatasi uygulamanin kayit akisini kesmez
-    } catch (_) {}
+    } on PlatformException catch (e) {
+      debugPrint('WidgetServisi widgetGuncelle PlatformException: ${e.code} ${e.message}');
+    } catch (e, st) {
+      debugPrint('WidgetServisi widgetGuncelle beklenmeyen hata: $e\n$st');
+    }
   }
 }

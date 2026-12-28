@@ -5,6 +5,7 @@ import '../theme/app_themes.dart';
 
 class CalendarScreen extends StatefulWidget {
   final UygulamaTemasi tema;
+  final Color manuelMesaiRengi;
   final GlobalKey takvimPaylasimKey;
   final String oyuncuAdi;
   final String? profilResmiYolu;
@@ -45,6 +46,7 @@ class CalendarScreen extends StatefulWidget {
   const CalendarScreen({
     super.key,
     required this.tema,
+    this.manuelMesaiRengi = const Color(varsayilanManuelMesaiRenkArgb),
     required this.takvimPaylasimKey,
     required this.oyuncuAdi,
     required this.profilResmiYolu,
@@ -401,10 +403,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
         width: double.infinity,
         padding: const EdgeInsets.all(12),
         margin: const EdgeInsets.only(bottom: 12),
-        decoration: BoxDecoration(
-          color: widget.tema.kartRengi,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: widget.tema.anaVurgu.withAlpha(95)),
+        decoration: widget.tema.kartDekorasyonu(
+          radius: UygulamaTemasiYuzey.kartRadius,
+          vurguRenk: widget.tema.anaVurgu,
         ),
         child: Row(
           children: [
@@ -472,13 +473,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
               width: 64,
               margin: const EdgeInsets.only(right: 8),
               padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-              decoration: BoxDecoration(
-                color: secili ? r.withAlpha(75) : widget.tema.kartRengi,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: secili ? Colors.white : r.withAlpha(90),
-                  width: secili ? 1.5 : 1,
-                ),
+              decoration: widget.tema.kartDekorasyonu(
+                radius: UygulamaTemasiYuzey.chipRadius,
+                vurguRenk: r,
+                secili: secili,
+                parlama: secili,
               ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -529,10 +528,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: widget.tema.kartRengi,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: renk, width: 1.5),
+      decoration: widget.tema.kartDekorasyonu(
+        radius: 18,
+        vurguRenk: renk,
+        secili: true,
+        parlama: true,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -840,6 +840,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
         final kayit = widget.kayitGetir(tarih);
         final sticker = stickerBul(kayit?.stickerId);
         final ozelKayit = kayit != null && !kayit.bosMu;
+        final manuelMesaiVar = kayit != null && (kayit.fazlaMesaiSaat > 0 || kayit.not.trim().isNotEmpty);
         final tatil = widget.resmiTatilKontrol(tarih);
         final secili = tarih.year == widget.seciliGun.year &&
             tarih.month == widget.seciliGun.month &&
@@ -876,22 +877,51 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 width: double.infinity,
                 height: double.infinity,
                 decoration: BoxDecoration(
+                  gradient: (secili || topluSecili || manuelMesaiVar)
+                      ? null
+                      : LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            widget.tema.ustYuzey,
+                            widget.tema.altYuzey,
+                          ],
+                        ),
                   color: topluSecili
-                      ? widget.tema.anaVurgu.withAlpha(90)
-                      : (secili ? r.withAlpha(90) : widget.tema.kartRengi),
-                  borderRadius: BorderRadius.circular(10),
+                      ? widget.tema.anaVurgu.withAlpha(85)
+                      : (secili
+                          ? (manuelMesaiVar
+                              ? widget.manuelMesaiRengi.withValues(alpha: 0.34)
+                              : r.withAlpha(78))
+                          : (manuelMesaiVar
+                              ? widget.manuelMesaiRengi.withValues(alpha: 0.22)
+                              : null)),
+                  borderRadius: BorderRadius.circular(11),
                   border: Border.all(
                     color: topluSecili
                         ? widget.tema.anaVurgu
                         : (secili
-                            ? Colors.white
+                            ? Colors.white.withValues(alpha: 0.95)
                             : (bugunMu
-                                ? widget.tema.anaVurgu
-                                : (tatil != null
-                                    ? Colors.redAccent.withAlpha(150)
-                                    : r.withAlpha(80)))),
-                    width: topluSecili || secili || bugunMu ? 1.8 : 1,
+                                ? widget.tema.anaVurgu.withValues(alpha: 0.85)
+                                : (manuelMesaiVar
+                                    ? widget.manuelMesaiRengi
+                                        .withValues(alpha: 0.58)
+                                    : (tatil != null
+                                        ? Colors.redAccent.withAlpha(140)
+                                        : r.withAlpha(65))))),
+                    width: topluSecili || secili || bugunMu ? 1.6 : 0.9,
                   ),
+                  boxShadow: (secili || topluSecili)
+                      ? [
+                          BoxShadow(
+                            color: (topluSecili ? widget.tema.anaVurgu : r)
+                                .withValues(alpha: 0.30),
+                            blurRadius: 10,
+                            spreadRadius: 0.5,
+                          ),
+                        ]
+                      : null,
                 ),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -974,6 +1004,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
         if (ucVardiya) _lejantOgesi('Akşam', const Color(0xFFA855F7)),
         _lejantOgesi('Gece', const Color(0xFF3B82F6)),
         _lejantOgesi('İzin', const Color(0xFF10B981)),
+        _lejantOgesi('Manuel Mesai', widget.manuelMesaiRengi),
         _lejantOgesi('Resmi Tatil', Colors.redAccent),
       ],
     );

@@ -105,14 +105,27 @@ class OvertimeNotesScreen extends StatefulWidget {
   State<OvertimeNotesScreen> createState() => _OvertimeNotesScreenState();
 }
 
-class _OvertimeNotesScreenState extends State<OvertimeNotesScreen> {
+class _OvertimeNotesScreenState extends State<OvertimeNotesScreen>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabController;
+  late final PageController _pageController;
+
   final TextEditingController _gorevCtrl = TextEditingController();
   final TextEditingController _ihtiyacAdCtrl = TextEditingController();
   final TextEditingController _ihtiyacNotCtrl = TextEditingController();
   DateTime? _seciliGorevTarihi;
 
   @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 4, vsync: this);
+    _pageController = PageController();
+  }
+
+  @override
   void dispose() {
+    _tabController.dispose();
+    _pageController.dispose();
     _gorevCtrl.dispose();
     _ihtiyacAdCtrl.dispose();
     _ihtiyacNotCtrl.dispose();
@@ -165,6 +178,40 @@ class _OvertimeNotesScreenState extends State<OvertimeNotesScreen> {
     for (final id in alinanIds) {
       widget.onEvIhtiyaciSil!(id);
     }
+  }
+
+  Widget _ozetKutusu(UygulamaTemasi tema, String baslik, String deger) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.04),
+        borderRadius: BorderRadius.circular(UygulamaTemasiYuzey.chipRadius),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.09)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            baslik,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 10.5, color: Colors.white60),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            deger,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: tema.anaVurgu,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -288,618 +335,833 @@ class _OvertimeNotesScreenState extends State<OvertimeNotesScreen> {
     final geceOrani =
         gunSayisi > 0 ? ((geceGunu / gunSayisi) * 100).round() : 0;
 
-    return ListView(
-      padding: const EdgeInsets.all(14),
+    return Column(
       children: [
         Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: tema.kartRengi,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: Colors.white12),
+          color: tema.arkaPlan,
+          child: TabBar(
+            controller: _tabController,
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            dividerColor: Colors.white12,
+            indicatorColor: tema.anaVurgu,
+            indicatorWeight: 2,
+            indicatorSize: TabBarIndicatorSize.label,
+            labelColor: tema.anaVurgu,
+            unselectedLabelColor: Colors.white60,
+            labelStyle: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+            unselectedLabelStyle: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w400,
+            ),
+            onTap: (index) {
+              _pageController.animateToPage(
+                index,
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOut,
+              );
+            },
+            tabs: const [
+              Tab(text: 'Puantaj'),
+              Tab(text: 'Analiz'),
+              Tab(text: 'İzin & Ev'),
+              Tab(text: 'Kayıtlar'),
+            ],
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        ),
+        Expanded(
+          child: PageView(
+            controller: _pageController,
+            onPageChanged: (index) {
+              if (_tabController.index != index) {
+                _tabController.animateTo(index);
+              }
+            },
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              // 1. PUANTAJ
+              ListView(
+                padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
                 children: [
-                  Text(
-                    '${widget.ayIsimleri[ay - 1]} $yil Puantaj & İzin Özeti',
-                    style: const TextStyle(
-                        fontSize: 15, fontWeight: FontWeight.bold),
-                  ),
-                  IconButton(
-                    tooltip: 'Ücret & Çarpan Ayarı',
-                    icon: Icon(Icons.tune, color: tema.anaVurgu, size: 20),
-                    onPressed: widget.onGelismisUcretAc,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  _ozetKutusu(tema, 'Nöbet', '$nobetGunu Gün'),
-                  _ozetKutusu(tema, 'Çalışma',
-                      '${widget.saatFormatla(toplamCalismaSaati)}s'),
-                  _ozetKutusu(tema, 'Gece',
-                      '$geceGunu Gün (${widget.saatFormatla(geceSaati)}s)'),
-                  _ozetKutusu(
-                      tema, 'Tatil', '${widget.saatFormatla(tatilSaati)}s'),
-                  _ozetKutusu(tema, 'Fazla Mesai',
-                      '${widget.saatFormatla(fazlaMesai)}s'),
-                  _ozetKutusu(tema, 'Kalan İzin',
-                      '$kalanIzin / ${widget.yillikIzinHakki}g'),
-                ],
-              ),
-              if (widget.bazUcret > 0 || widget.aylikMaas > 0) ...[
-                const SizedBox(height: 10),
-                Text(
-                  'Tahmini Hakediş: ${widget.paraFormatla(netTahmini)}',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                    color: tema.anaVurgu,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 10),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: tema.arkaPlan.withAlpha(130),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: Colors.white10),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      puantajMetni,
-                      style: const TextStyle(
-                          fontSize: 11.5, color: Colors.white70, height: 1.35),
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: tema.kartDekorasyonu(),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: () async {
-                              await Clipboard.setData(
-                                  ClipboardData(text: puantajMetni));
-                              widget.onPuantajKopyalandi?.call();
-                            },
-                            icon: const Icon(Icons.copy, size: 15),
-                            label: const Text('Puantaj Kopyala',
-                                style: TextStyle(fontSize: 11.5)),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '${widget.ayIsimleri[ay - 1]} $yil Puantaj Özeti',
+                                style: const TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Ücret & Çarpan Ayarı',
+                              visualDensity: VisualDensity.compact,
+                              icon: Icon(
+                                Icons.tune_rounded,
+                                color: tema.anaVurgu,
+                                size: 20,
+                              ),
+                              onPressed: widget.onGelismisUcretAc,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        GridView.count(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          crossAxisCount: 3,
+                          crossAxisSpacing: 8,
+                          mainAxisSpacing: 8,
+                          childAspectRatio: 1.72,
+                          children: [
+                            _ozetKutusu(tema, 'Nöbet', '$nobetGunu Gün'),
+                            _ozetKutusu(
+                              tema,
+                              'Çalışma',
+                              '${widget.saatFormatla(toplamCalismaSaati)}s',
+                            ),
+                            _ozetKutusu(
+                              tema,
+                              'Gece',
+                              '${geceGunu}g (${widget.saatFormatla(geceSaati)}s)',
+                            ),
+                            _ozetKutusu(
+                              tema,
+                              'Tatil',
+                              '${widget.saatFormatla(tatilSaati)}s',
+                            ),
+                            _ozetKutusu(
+                              tema,
+                              'Fazla Mesai',
+                              '${widget.saatFormatla(fazlaMesai)}s',
+                            ),
+                            _ozetKutusu(
+                              tema,
+                              'Kalan İzin',
+                              '$kalanIzin/${widget.yillikIzinHakki}g',
+                            ),
+                          ],
+                        ),
+                        if (widget.bazUcret > 0 || widget.aylikMaas > 0) ...[
+                          const SizedBox(height: 10),
+                          Text(
+                            'Tahmini Hakediş: ${widget.paraFormatla(netTahmini)}',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: tema.anaVurgu,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 10),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: tema.arkaPlan.withAlpha(130),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.08),
+                            ),
+                          ),
+                          child: Text(
+                            puantajMetni,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              color: Colors.white70,
+                              height: 1.38,
+                            ),
                           ),
                         ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: () async {
-                              await SharePlus.instance.share(
-                                ShareParams(
-                                  text: puantajMetni,
-                                  subject:
-                                      '${widget.ayIsimleri[ay - 1]} $yil Puantaj Özeti',
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: () async {
+                                  await Clipboard.setData(
+                                    ClipboardData(text: puantajMetni),
+                                  );
+                                  widget.onPuantajKopyalandi?.call();
+                                },
+                                icon: const Icon(Icons.copy_rounded, size: 15),
+                                label: const Text(
+                                  'Kopyala',
+                                  style: TextStyle(fontSize: 12),
                                 ),
-                              );
-                              widget.onPuantajPaylasildi?.call();
-                            },
-                            icon: const Icon(Icons.share, size: 15),
-                            label: const Text('Paylaş',
-                                style: TextStyle(fontSize: 11.5)),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: () async {
+                                  await SharePlus.instance.share(
+                                    ShareParams(
+                                      text: puantajMetni,
+                                      subject:
+                                          '${widget.ayIsimleri[ay - 1]} $yil Puantaj Özeti',
+                                    ),
+                                  );
+                                  widget.onPuantajPaylasildi?.call();
+                                },
+                                icon: const Icon(Icons.share_rounded, size: 15),
+                                label: const Text(
+                                  'Paylaş',
+                                  style: TextStyle(fontSize: 12),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: tema.kartDekorasyonu(),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'İzin & Ay İşlemleri',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: widget.onYillikIzinAyarAc,
+                                icon: const Icon(Icons.event_note, size: 16),
+                                label: const Text(
+                                  'Yıllık İzin',
+                                  style: TextStyle(fontSize: 12),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: ElevatedButton.icon(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: tema.anaVurgu,
+                                  foregroundColor: Colors.black,
+                                ),
+                                onPressed: widget.onTopluIzinEkleAc,
+                                icon: const Icon(Icons.date_range, size: 16),
+                                label: const Text(
+                                  'Aralık İzin',
+                                  style: TextStyle(fontSize: 12),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: widget.onTopluIzinKaldirAc,
+                                icon: const Icon(Icons.event_busy, size: 16),
+                                label: const Text(
+                                  'İzin Kaldır',
+                                  style: TextStyle(fontSize: 12),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: Colors.redAccent,
+                                ),
+                                onPressed: widget.onAyNotVeMesaiSifirla,
+                                icon: const Icon(
+                                  Icons.cleaning_services,
+                                  size: 16,
+                                ),
+                                label: const Text(
+                                  'Temizle',
+                                  style: TextStyle(fontSize: 12),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+
+              // 2. ANALİZ
+              ListView(
+                padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: tema.kartDekorasyonu(),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Expanded(
+                              child: Text(
+                                'Vardiya & Mesai Analizi',
+                                style: TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: tema.anaVurgu.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: tema.anaVurgu.withValues(alpha: 0.35),
+                                ),
+                              ),
+                              child: Text(
+                                'Gece %$geceOrani',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: tema.anaVurgu,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        GridView.count(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          crossAxisCount: 2,
+                          crossAxisSpacing: 8,
+                          mainAxisSpacing: 8,
+                          childAspectRatio: 2.35,
+                          children: [
+                            _ozetKutusu(
+                              tema,
+                              'Gündüz / Sabah',
+                              '$gunduzSabahToplam Gün',
+                            ),
+                            _ozetKutusu(tema, 'Gece', '$geceGunu Gün'),
+                            _ozetKutusu(
+                              tema,
+                              'İzin / Boş',
+                              '$aylikKayitliIzin Gün',
+                            ),
+                            _ozetKutusu(
+                              tema,
+                              'Mesai Günü',
+                              '$mesaiGunSayisi Gün',
+                            ),
+                            if (aksamGunu > 0)
+                              _ozetKutusu(tema, 'Akşam', '$aksamGunu Gün'),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(11),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.035),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.08),
+                            ),
+                          ),
+                          child: Text(
+                            widget.bazUcret > 0
+                                ? 'Saatlik Baz: ${widget.paraFormatla(widget.bazUcret)} • Çarpan: ${widget.fazlaMesaiCarpani.toStringAsFixed(2)}x • Mesai Kazancı: ${widget.paraFormatla(mesaiUcreti)}'
+                                : 'Mesai kazancını görmek için Puantaj sekmesindeki ayar ikonundan saatlik baz ücret girebilirsin.',
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              color: Colors.white70,
+                            ),
                           ),
                         ),
                       ],
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: widget.onYillikIzinAyarAc,
-                      icon: const Icon(Icons.event_note, size: 17),
-                      label: const Text('Yıllık İzin',
-                          style: TextStyle(fontSize: 12)),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: tema.anaVurgu,
-                        foregroundColor: Colors.black,
-                      ),
-                      onPressed: widget.onTopluIzinEkleAc,
-                      icon: const Icon(Icons.date_range, size: 17),
-                      label: const Text('Tarih Aralığı İzin',
-                          style: TextStyle(fontSize: 12)),
-                    ),
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
-              Row(
+
+              // 3. İZİN & EV
+              ListView(
+                padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
                 children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: widget.onTopluIzinKaldirAc,
-                      icon: const Icon(Icons.event_busy, size: 17),
-                      label: const Text('İzin Kaldır',
-                          style: TextStyle(fontSize: 12)),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.redAccent,
-                      ),
-                      onPressed: widget.onAyNotVeMesaiSifirla,
-                      icon: const Icon(Icons.cleaning_services, size: 17),
-                      label:
-                          const Text('Temizle', style: TextStyle(fontSize: 12)),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: tema.kartRengi,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: Colors.white12),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Vardiya & Mesai Analizi',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                  ),
-                  Text(
-                    'Gece Payı: %$geceOrani',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: tema.anaVurgu,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  _ozetKutusu(tema, 'Gündüz / Sabah', '$gunduzSabahToplam Gün'),
-                  if (aksamGunu > 0)
-                    _ozetKutusu(tema, 'Akşam', '$aksamGunu Gün'),
-                  _ozetKutusu(tema, 'Gece', '$geceGunu Gün'),
-                  _ozetKutusu(tema, 'İzin / Boş', '$aylikKayitliIzin Gün'),
-                  _ozetKutusu(tema, 'Mesai Günü', '$mesaiGunSayisi Gün'),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                widget.bazUcret > 0
-                    ? 'Saatlik Baz: ${widget.paraFormatla(widget.bazUcret)} • Çarpan: ${widget.fazlaMesaiCarpani.toStringAsFixed(2)}x • Mesai Kazancı: ${widget.paraFormatla(mesaiUcreti)}'
-                    : 'Mesai kazancını görmek için sağ üstteki ayar ikonundan saatlik baz ücret girebilirsin.',
-                style: const TextStyle(fontSize: 11.5, color: Colors.white70),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: tema.kartRengi,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: Colors.white12),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'İzin Günü Yapılacaklar',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                  ),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (tamamlananGorevSayisi > 0)
-                        TextButton(
-                          onPressed: _tamamlananGorevleriTemizle,
-                          style: TextButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 6),
-                            minimumSize: Size.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: tema.kartDekorasyonu(),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text(
+                              'İzin Günü Yapılacaklar',
+                              style: TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (tamamlananGorevSayisi > 0)
+                                  TextButton(
+                                    onPressed: _tamamlananGorevleriTemizle,
+                                    style: TextButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                      ),
+                                      minimumSize: Size.zero,
+                                      tapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                    ),
+                                    child: const Text(
+                                      'Bitenleri Sil',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        color: Colors.redAccent,
+                                      ),
+                                    ),
+                                  ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  '$tamamlanmamisGorevSayisi bekleyen',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: tema.anaVurgu,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: _gorevCtrl,
+                                decoration: const InputDecoration(
+                                  hintText: 'Yapılacak iş...',
+                                  isDense: true,
+                                ),
+                                onSubmitted: (_) => _gorevKaydet(),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            IconButton(
+                              tooltip: 'Hedef Tarih',
+                              visualDensity: VisualDensity.compact,
+                              icon: Icon(
+                                Icons.calendar_today_outlined,
+                                size: 19,
+                                color: _seciliGorevTarihi != null
+                                    ? tema.anaVurgu
+                                    : Colors.white70,
+                              ),
+                              onPressed: () async {
+                                final picked = await showDatePicker(
+                                  context: context,
+                                  initialDate:
+                                      _seciliGorevTarihi ?? widget.gorunenAy,
+                                  firstDate: DateTime(2020),
+                                  lastDate: DateTime(2035),
+                                );
+                                if (picked != null) {
+                                  setState(() => _seciliGorevTarihi = picked);
+                                }
+                              },
+                            ),
+                            IconButton(
+                              tooltip: 'Ekle',
+                              visualDensity: VisualDensity.compact,
+                              icon: Icon(
+                                Icons.add_circle_rounded,
+                                color: tema.anaVurgu,
+                                size: 28,
+                              ),
+                              onPressed: _gorevKaydet,
+                            ),
+                          ],
+                        ),
+                        if (_seciliGorevTarihi != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Text(
+                              'Hedef Tarih: ${_seciliGorevTarihi!.day}.${_seciliGorevTarihi!.month}.${_seciliGorevTarihi!.year}',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: tema.anaVurgu,
+                              ),
+                            ),
                           ),
-                          child: const Text(
-                            'Bitenleri Sil',
-                            style: TextStyle(
-                                fontSize: 11.5, color: Colors.redAccent),
+                        const SizedBox(height: 8),
+                        if (widget.izinGorevleri.isEmpty)
+                          const Text(
+                            'Henüz izin günü görevi eklenmedi.',
+                            style:
+                                TextStyle(fontSize: 12, color: Colors.white54),
+                          )
+                        else
+                          ...widget.izinGorevleri.map(
+                            (g) => Material(
+                              color: Colors.transparent,
+                              child: CheckboxListTile(
+                                contentPadding: EdgeInsets.zero,
+                                controlAffinity:
+                                    ListTileControlAffinity.leading,
+                                value: g.tamamlandiMi,
+                                activeColor: tema.anaVurgu,
+                                onChanged: (val) {
+                                  if (val == null ||
+                                      widget.onIzinGoreviDegistir == null) {
+                                    return;
+                                  }
+                                  widget.onIzinGoreviDegistir!(
+                                    g.copyWith(tamamlandiMi: val),
+                                  );
+                                },
+                                title: Text(
+                                  g.baslik,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    decoration: g.tamamlandiMi
+                                        ? TextDecoration.lineThrough
+                                        : null,
+                                    color: g.tamamlandiMi
+                                        ? Colors.white54
+                                        : Colors.white,
+                                  ),
+                                ),
+                                subtitle: g.hedefTarih != null
+                                    ? Text(
+                                        'Hedef: ${g.hedefTarih!.day}.${g.hedefTarih!.month}.${g.hedefTarih!.year}',
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          color: Colors.white60,
+                                        ),
+                                      )
+                                    : null,
+                                secondary: IconButton(
+                                  icon: const Icon(
+                                    Icons.delete_outline,
+                                    size: 19,
+                                    color: Colors.redAccent,
+                                  ),
+                                  onPressed: () =>
+                                      widget.onIzinGoreviSil?.call(g.id),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: tema.kartDekorasyonu(),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text(
+                              'Ev İhtiyaç & Stok Listesi',
+                              style: TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (alinanIhtiyacSayisi > 0)
+                                  TextButton(
+                                    onPressed: _alinanIhtiyaclariTemizle,
+                                    style: TextButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                      ),
+                                      minimumSize: Size.zero,
+                                      tapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                    ),
+                                    child: const Text(
+                                      'Alınanları Sil',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        color: Colors.redAccent,
+                                      ),
+                                    ),
+                                  ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  '$alinmamisIhtiyacSayisi eksik',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: tema.anaVurgu,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              flex: 2,
+                              child: TextField(
+                                controller: _ihtiyacAdCtrl,
+                                decoration: const InputDecoration(
+                                  hintText: 'İhtiyaç (Süt...)',
+                                  isDense: true,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: TextField(
+                                controller: _ihtiyacNotCtrl,
+                                decoration: const InputDecoration(
+                                  hintText: 'Adet/Not',
+                                  isDense: true,
+                                ),
+                                onSubmitted: (_) => _ihtiyacKaydet(),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            IconButton(
+                              tooltip: 'İhtiyaç Ekle',
+                              visualDensity: VisualDensity.compact,
+                              icon: Icon(
+                                Icons.add_circle_rounded,
+                                color: tema.anaVurgu,
+                                size: 28,
+                              ),
+                              onPressed: _ihtiyacKaydet,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        if (widget.evIhtiyaclari.isEmpty)
+                          const Text(
+                            'Ev stok/ihtiyaç listesi boş.',
+                            style:
+                                TextStyle(fontSize: 12, color: Colors.white54),
+                          )
+                        else
+                          ...widget.evIhtiyaclari.map(
+                            (item) => Material(
+                              color: Colors.transparent,
+                              child: CheckboxListTile(
+                                contentPadding: EdgeInsets.zero,
+                                controlAffinity:
+                                    ListTileControlAffinity.leading,
+                                value: item.alindiMi,
+                                activeColor: tema.anaVurgu,
+                                onChanged: (val) {
+                                  if (val == null ||
+                                      widget.onEvIhtiyaciDegistir == null) {
+                                    return;
+                                  }
+                                  widget.onEvIhtiyaciDegistir!(
+                                    item.copyWith(alindiMi: val),
+                                  );
+                                },
+                                title: Text(
+                                  item.ad,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    decoration: item.alindiMi
+                                        ? TextDecoration.lineThrough
+                                        : null,
+                                    color: item.alindiMi
+                                        ? Colors.white54
+                                        : Colors.white,
+                                  ),
+                                ),
+                                subtitle: item.not.isNotEmpty
+                                    ? Text(
+                                        item.not,
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          color: Colors.white60,
+                                        ),
+                                      )
+                                    : null,
+                                secondary: IconButton(
+                                  icon: const Icon(
+                                    Icons.delete_outline,
+                                    size: 19,
+                                    color: Colors.redAccent,
+                                  ),
+                                  onPressed: () =>
+                                      widget.onEvIhtiyaciSil?.call(item.id),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+
+              // 4. KAYITLAR
+              ListView(
+                padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: tema.kartDekorasyonu(),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${widget.ayIsimleri[ay - 1]} Kayıtlı Günler & Notlar',
+                          style: const TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
-                      const SizedBox(width: 6),
-                      Text(
-                        '$tamamlanmamisGorevSayisi bekleyen',
-                        style: TextStyle(fontSize: 12, color: tema.anaVurgu),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _gorevCtrl,
-                      decoration: const InputDecoration(
-                        hintText: 'İzin günü yapılacak iş...',
-                        isDense: true,
-                        border: OutlineInputBorder(),
-                      ),
-                      onSubmitted: (_) => _gorevKaydet(),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  IconButton(
-                    tooltip: 'Hedef İzin Günü Seç',
-                    icon: Icon(
-                      Icons.calendar_today,
-                      size: 20,
-                      color: _seciliGorevTarihi != null
-                          ? tema.anaVurgu
-                          : Colors.white70,
-                    ),
-                    onPressed: () async {
-                      final picked = await showDatePicker(
-                        context: context,
-                        initialDate: _seciliGorevTarihi ?? widget.gorunenAy,
-                        firstDate: DateTime(2020),
-                        lastDate: DateTime(2035),
-                      );
-                      if (picked != null) {
-                        setState(() => _seciliGorevTarihi = picked);
-                      }
-                    },
-                  ),
-                  IconButton(
-                    tooltip: 'Görevi Ekle',
-                    icon: Icon(Icons.add_circle, color: tema.anaVurgu, size: 28),
-                    onPressed: _gorevKaydet,
-                  ),
-                ],
-              ),
-              if (_seciliGorevTarihi != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(
-                    'Hedef Tarih: ${_seciliGorevTarihi!.day}.${_seciliGorevTarihi!.month}.${_seciliGorevTarihi!.year}',
-                    style: TextStyle(fontSize: 11.5, color: tema.anaVurgu),
-                  ),
-                ),
-              const SizedBox(height: 8),
-              if (widget.izinGorevleri.isEmpty)
-                const Text(
-                  'Henüz izin gününe bırakılmış iş yok.',
-                  style: TextStyle(fontSize: 12, color: Colors.white54),
-                )
-              else
-                ...widget.izinGorevleri.map(
-                  (g) => Material(
-                    color: Colors.transparent,
-                    child: CheckboxListTile(
-                      contentPadding: EdgeInsets.zero,
-                      controlAffinity: ListTileControlAffinity.leading,
-                      value: g.tamamlandiMi,
-                      activeColor: tema.anaVurgu,
-                      onChanged: (val) {
-                        if (val == null || widget.onIzinGoreviDegistir == null) {
-                          return;
-                        }
-                        widget.onIzinGoreviDegistir!(
-                          g.copyWith(tamamlandiMi: val),
-                        );
-                      },
-                      title: Text(
-                        g.baslik,
-                        style: TextStyle(
-                          fontSize: 13,
-                          decoration: g.tamamlandiMi
-                              ? TextDecoration.lineThrough
-                              : null,
-                          color: g.tamamlandiMi ? Colors.white54 : Colors.white,
-                        ),
-                      ),
-                      subtitle: g.hedefTarih != null
-                          ? Text(
-                              'Hedef: ${g.hedefTarih!.day}.${g.hedefTarih!.month}.${g.hedefTarih!.year}',
-                              style: const TextStyle(
-                                  fontSize: 11, color: Colors.white60),
-                            )
-                          : null,
-                      secondary: IconButton(
-                        icon: const Icon(Icons.delete_outline,
-                            size: 19, color: Colors.redAccent),
-                        onPressed: () => widget.onIzinGoreviSil?.call(g.id),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: tema.kartRengi,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: Colors.white12),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Ev İhtiyaç & Stok Listesi',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                  ),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (alinanIhtiyacSayisi > 0)
-                        TextButton(
-                          onPressed: _alinanIhtiyaclariTemizle,
-                          style: TextButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 6),
-                            minimumSize: Size.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
-                          child: const Text(
-                            'Alınanları Sil',
-                            style: TextStyle(
-                                fontSize: 11.5, color: Colors.redAccent),
+                        const SizedBox(height: 10),
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              ChoiceChip(
+                                label: const Text(
+                                  'Tümü',
+                                  style: TextStyle(fontSize: 11.5),
+                                ),
+                                selected: widget.kayitFiltresi == 'tumu',
+                                onSelected: (_) =>
+                                    widget.onFiltreDegistir('tumu'),
+                              ),
+                              const SizedBox(width: 6),
+                              ChoiceChip(
+                                label: const Text(
+                                  'Fazla Mesai',
+                                  style: TextStyle(fontSize: 11.5),
+                                ),
+                                selected: widget.kayitFiltresi == 'mesai',
+                                onSelected: (_) =>
+                                    widget.onFiltreDegistir('mesai'),
+                              ),
+                              const SizedBox(width: 6),
+                              ChoiceChip(
+                                label: const Text(
+                                  'İzin',
+                                  style: TextStyle(fontSize: 11.5),
+                                ),
+                                selected: widget.kayitFiltresi == 'izin',
+                                onSelected: (_) =>
+                                    widget.onFiltreDegistir('izin'),
+                              ),
+                              const SizedBox(width: 6),
+                              ChoiceChip(
+                                label: const Text(
+                                  'Not / Devir',
+                                  style: TextStyle(fontSize: 11.5),
+                                ),
+                                selected: widget.kayitFiltresi == 'not_devir',
+                                onSelected: (_) =>
+                                    widget.onFiltreDegistir('not_devir'),
+                              ),
+                            ],
                           ),
                         ),
-                      const SizedBox(width: 6),
-                      Text(
-                        '$alinmamisIhtiyacSayisi eksik',
-                        style: TextStyle(fontSize: 12, color: tema.anaVurgu),
-                      ),
-                    ],
+                        const SizedBox(height: 10),
+                        if (ayKayitlari.isEmpty)
+                          const Text(
+                            'Seçili filtrede kayıtlı gün bulunmuyor.',
+                            style:
+                                TextStyle(fontSize: 12, color: Colors.white54),
+                          )
+                        else
+                          ...ayKayitlari.map((entry) {
+                            final d = widget.anahtardanTarih(entry.key);
+                            final det = entry.value;
+                            final tip = widget.vardiyaHesapla(d);
+                            return ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              tileColor: Colors.transparent,
+                              leading: CircleAvatar(
+                                radius: 16,
+                                backgroundColor: tema.anaVurgu.withAlpha(35),
+                                child: Text(
+                                  widget.vardiyaKisaKod(tip),
+                                  style: TextStyle(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: tema.anaVurgu,
+                                  ),
+                                ),
+                              ),
+                              title: Text(
+                                '${d.day} ${widget.ayIsimleri[d.month - 1]} ${d.year}',
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              subtitle: Text(
+                                [
+                                  if (det.anaOncelik.isNotEmpty)
+                                    'Öncelik: ${det.anaOncelik}',
+                                  if (det.fazlaMesaiSaat > 0)
+                                    'Mesai: +${widget.saatFormatla(det.fazlaMesaiSaat)}s',
+                                  if (det.not.isNotEmpty) det.not,
+                                ].join(' • '),
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  color: Colors.white70,
+                                ),
+                              ),
+                              trailing:
+                                  const Icon(Icons.chevron_right, size: 18),
+                              onTap: () => widget.onGunDuzenle(d),
+                            );
+                          }),
+                      ],
+                    ),
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    flex: 2,
-                    child: TextField(
-                      controller: _ihtiyacAdCtrl,
-                      decoration: const InputDecoration(
-                        hintText: 'İhtiyaç (Süt, Deterjan...)',
-                        isDense: true,
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: TextField(
-                      controller: _ihtiyacNotCtrl,
-                      decoration: const InputDecoration(
-                        hintText: 'Adet / Not',
-                        isDense: true,
-                        border: OutlineInputBorder(),
-                      ),
-                      onSubmitted: (_) => _ihtiyacKaydet(),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'İhtiyaç Ekle',
-                    icon: Icon(Icons.add_circle, color: tema.anaVurgu, size: 28),
-                    onPressed: _ihtiyacKaydet,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              if (widget.evIhtiyaclari.isEmpty)
-                const Text(
-                  'Ev stok/ihtiyaç listesi boş.',
-                  style: TextStyle(fontSize: 12, color: Colors.white54),
-                )
-              else
-                ...widget.evIhtiyaclari.map(
-                  (item) => Material(
-                    color: Colors.transparent,
-                    child: CheckboxListTile(
-                      contentPadding: EdgeInsets.zero,
-                      controlAffinity: ListTileControlAffinity.leading,
-                      value: item.alindiMi,
-                      activeColor: tema.anaVurgu,
-                      onChanged: (val) {
-                        if (val == null || widget.onEvIhtiyaciDegistir == null) {
-                          return;
-                        }
-                        widget.onEvIhtiyaciDegistir!(
-                          item.copyWith(alindiMi: val),
-                        );
-                      },
-                      title: Text(
-                        item.ad,
-                        style: TextStyle(
-                          fontSize: 13,
-                          decoration: item.alindiMi
-                              ? TextDecoration.lineThrough
-                              : null,
-                          color: item.alindiMi ? Colors.white54 : Colors.white,
-                        ),
-                      ),
-                      subtitle: item.not.isNotEmpty
-                          ? Text(
-                              item.not,
-                              style: const TextStyle(
-                                  fontSize: 11, color: Colors.white60),
-                            )
-                          : null,
-                      secondary: IconButton(
-                        icon: const Icon(Icons.delete_outline,
-                            size: 19, color: Colors.redAccent),
-                        onPressed: () => widget.onEvIhtiyaciSil?.call(item.id),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: tema.kartRengi,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: Colors.white12),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '${widget.ayIsimleri[ay - 1]} Kayıtlı Günler & Notlar',
-                style:
-                    const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  ChoiceChip(
-                    label: const Text('Tümü', style: TextStyle(fontSize: 11)),
-                    selected: widget.kayitFiltresi == 'tumu',
-                    onSelected: (_) => widget.onFiltreDegistir('tumu'),
-                  ),
-                  ChoiceChip(
-                    label:
-                        const Text('Fazla Mesai', style: TextStyle(fontSize: 11)),
-                    selected: widget.kayitFiltresi == 'mesai',
-                    onSelected: (_) => widget.onFiltreDegistir('mesai'),
-                  ),
-                  ChoiceChip(
-                    label: const Text('İzin', style: TextStyle(fontSize: 11)),
-                    selected: widget.kayitFiltresi == 'izin',
-                    onSelected: (_) => widget.onFiltreDegistir('izin'),
-                  ),
-                  ChoiceChip(
-                    label: const Text('Not / Devir',
-                        style: TextStyle(fontSize: 11)),
-                    selected: widget.kayitFiltresi == 'not_devir',
-                    onSelected: (_) => widget.onFiltreDegistir('not_devir'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              if (ayKayitlari.isEmpty)
-                const Text(
-                  'Seçili filtrede kayıtlı gün bulunmuyor.',
-                  style: TextStyle(fontSize: 12, color: Colors.white54),
-                )
-              else
-                ...ayKayitlari.map((entry) {
-                  final d = widget.anahtardanTarih(entry.key);
-                  final det = entry.value;
-                  final tip = widget.vardiyaHesapla(d);
-                  return ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    tileColor: Colors.transparent,
-                    leading: CircleAvatar(
-                      radius: 16,
-                      backgroundColor: tema.anaVurgu.withAlpha(35),
-                      child: Text(
-                        widget.vardiyaKisaKod(tip),
-                        style: TextStyle(
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.bold,
-                          color: tema.anaVurgu,
-                        ),
-                      ),
-                    ),
-                    title: Text(
-                      '${d.day} ${widget.ayIsimleri[d.month - 1]} ${d.year}',
-                      style: const TextStyle(
-                          fontSize: 13, fontWeight: FontWeight.w600),
-                    ),
-                    subtitle: Text(
-                      [
-                        if (det.anaOncelik.isNotEmpty)
-                          'Öncelik: ${det.anaOncelik}',
-                        if (det.fazlaMesaiSaat > 0)
-                          'Mesai: +${widget.saatFormatla(det.fazlaMesaiSaat)}s',
-                        if (det.not.isNotEmpty) det.not,
-                      ].join(' • '),
-                      style:
-                          const TextStyle(fontSize: 11.5, color: Colors.white70),
-                    ),
-                    trailing: const Icon(Icons.chevron_right, size: 18),
-                    onTap: () => widget.onGunDuzenle(d),
-                  );
-                }),
             ],
           ),
         ),
       ],
-    );
-  }
-
-  Widget _ozetKutusu(UygulamaTemasi tema, String baslik, String deger) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: tema.arkaPlan.withAlpha(140),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.white10),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(baslik,
-              style: const TextStyle(fontSize: 10.5, color: Colors.white60)),
-          const SizedBox(height: 2),
-          Text(
-            deger,
-            style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.bold,
-                color: tema.anaVurgu),
-          ),
-        ],
-      ),
     );
   }
 }

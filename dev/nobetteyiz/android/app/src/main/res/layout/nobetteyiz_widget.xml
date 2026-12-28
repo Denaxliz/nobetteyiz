@@ -2,7 +2,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
+    android:layout_height="match_parent"
     android:background="@drawable/nobetteyiz_widget_bg"
     android:orientation="vertical"
     android:padding="14dp">
@@ -27,8 +27,8 @@
             android:id="@+id/widget_bugun_tarih"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginRight="8dp"
-            android:text="27 Kas"
+            android:layout_marginEnd="8dp"
+            android:text="--"
             android:textColor="#CBD5E1"
             android:textSize="12sp"
             android:textStyle="bold" />
@@ -57,11 +57,11 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@drawable/nobetteyiz_rozet_bg"
-            android:paddingLeft="10dp"
+            android:paddingStart="10dp"
             android:paddingTop="4dp"
-            android:paddingRight="10dp"
+            android:paddingEnd="10dp"
             android:paddingBottom="4dp"
-            android:text="İZİN"
+            android:text="--"
             android:textColor="#FFFFFF"
             android:textSize="12sp"
             android:textStyle="bold" />
@@ -70,11 +70,11 @@
             android:id="@+id/widget_bugun_baslik"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginLeft="10dp"
+            android:layout_marginStart="10dp"
             android:layout_weight="1"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="İzin / İstirahat"
+            android:text="Senkronizasyon Bekleniyor"
             android:textColor="#F8FAFC"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -85,7 +85,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
-        android:text="İstirahat Günü"
+        android:text="Uygulamayı açın"
         android:textColor="#94A3B8"
         android:textSize="12sp" />
 
@@ -113,7 +113,7 @@
         android:layout_marginTop="8dp"
         android:ellipsize="end"
         android:maxLines="1"
-        android:text="Yarın (28 Kas): Gündüz Vardiyası [GÜN]"
+        android:text="Yarınki vardiya bekleniyor"
         android:textColor="#93C5FD"
         android:textSize="12sp"
         android:textStyle="bold" />
